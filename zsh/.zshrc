@@ -35,6 +35,9 @@ if [ -x /opt/homebrew/bin/brew ]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
 
+# Claude Code agent teams
+export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
+
 # FZF
 FZF_LOCATIONS=(
   "$HOME/.nix-profile/share/fzf"
