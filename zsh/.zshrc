@@ -99,3 +99,9 @@ alias lg='lazygit'
 alias wname='xprop | grep WM_CLASS'
 alias auau='sudo apt update && sudo apt upgrade'
 alias bubu='brew update && brew upgrade && brew cleanup'
+
+# Windows Terminal sends Ctrl+J for Shift+Enter, including over SSH.
+# Insert a newline in the command buffer; ordinary Enter still accepts it.
+bindkey -M emacs '^J' self-insert
+bindkey -M viins '^J' self-insert
+bindkey -M vicmd '^J' self-insert
