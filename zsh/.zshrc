@@ -72,6 +72,9 @@ export NVM_DIR="${XDG_CONFIG_HOME:-$HOME/.nvm}"
 # direnv
 eval "$(direnv hook zsh)"
 
+# mise
+eval "$(mise activate zsh)"
+
 # Starship prompt
 command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
 
