@@ -69,6 +69,9 @@ export PATH="$PATH:$HOME/.local/bin"
 export NVM_DIR="${XDG_CONFIG_HOME:-$HOME/.nvm}"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
+# direnv
+eval "$(direnv hook zsh)"
+
 # Starship prompt
 command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
 
