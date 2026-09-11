@@ -19,6 +19,10 @@ compinit || true  # Proceed silently if compinit fails
 # Add .local/bin to PATH
 export PATH="$HOME/.local/bin:$PATH"
 
+# Use the GNOME Keyring SSH agent (gcr-ssh-agent) so git/ssh
+# can find loaded keys without prompting for the passphrase each time.
+[ -S "$XDG_RUNTIME_DIR/gcr/ssh" ] && export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh"
+
 # Prepend Nix profile data directory to XDG_DATA_DIRS if it exists
 [ -d "$HOME/.nix-profile/share/applications" ] && \
   export XDG_DATA_DIRS="$HOME/.nix-profile/share:$XDG_DATA_DIRS"
