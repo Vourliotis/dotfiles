@@ -16,6 +16,9 @@ compinit || true  # Proceed silently if compinit fails
 [[ -f "$HOME/.zsh_env" ]] && source "$HOME/.zsh_env"
 [[ -f "$HOME/.zsh_aliases" ]] && source "$HOME/.zsh_aliases"
 
+# Add .local/bin to PATH
+export PATH="$HOME/.local/bin:$PATH"
+
 # Prepend Nix profile data directory to XDG_DATA_DIRS if it exists
 [ -d "$HOME/.nix-profile/share/applications" ] && \
   export XDG_DATA_DIRS="$HOME/.nix-profile/share:$XDG_DATA_DIRS"
