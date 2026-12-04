@@ -11,6 +11,9 @@ unbind('ctrl+p') -- go to
 unbind('ctrl+[') -- previous pane (ctrl+[ is Escape)
 unbind('ctrl+]') -- next pane
 
+-- Send ctrl+enter as its own key, instead of the newline Windows types for it
+bind('ctrl+enter', 'pane.send_key', { key = 'ctrl+enter' })
+
 -- Leader: press ` then a key, like tmux and herdr. Esc cancels
 rex.mode('leader', { exclusive = true })
 bind('`', 'client.mode.enter', { name = 'leader', once = true })
