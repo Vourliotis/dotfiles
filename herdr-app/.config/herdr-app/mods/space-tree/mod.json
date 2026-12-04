@@ -1,0 +1,11 @@
+{
+  "title": "Find in Herdrdr",
+  "place": "none",
+  "overlay": {
+    "kind": "popup",
+    "at": "top",
+    "offset": 40,
+    "width": 640,
+    "height": 0.8
+  }
+}
