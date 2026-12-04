@@ -72,8 +72,8 @@ bind('leader/shift+d', 'session.close')
 bind('leader/w', 'session.switch')
 
 -- Move sessions up and down
-bind('alt+shift+h', 'session_move_up')
-bind('alt+shift+l', 'session_move_down')
+bind('alt+up', 'session_move_up')
+bind('alt+down', 'session_move_down')
 
 -- General
 bind('leader/shift+/', 'client.palette.toggle') -- `?
