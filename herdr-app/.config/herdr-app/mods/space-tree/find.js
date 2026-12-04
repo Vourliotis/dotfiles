@@ -9,6 +9,8 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, spaces, terminals, run, hc, theme, settings, props, closeOverlay, shared, setShared } from "herdr";
 import { inTerminals, panesByTab, tabName } from "./tabs.js";
 
+const RESULTS_HEIGHT = 320;
+
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
 // Space colors, kept by space id in shared "space.colors": a theme
@@ -148,7 +150,7 @@ export default class Find {
     let y = 0;
     rows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 32; });
     const total = y;
-    const height = Math.min(320, this.listHeight ?? 320);
+    const height = Math.min(RESULTS_HEIGHT, this.listHeight ?? RESULTS_HEIGHT);
     const fixed = total > height;
     const maxScroll = Math.max(0, total - height);
     this.scroll = Math.max(0, Math.min(this.scroll, maxScroll));
@@ -270,7 +272,7 @@ export default class Find {
             this.listHeight = size.height / settings().zoom;
             cx.notify();
           })
-          .h(Math.min(320, total))
+          .h(RESULTS_HEIGHT)
           .min_h(0)
           .mb(6)
           .when(fixed, (el) =>
