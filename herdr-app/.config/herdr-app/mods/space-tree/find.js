@@ -6,7 +6,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, terminals, run, hc, theme, settings, props, closeOverlay, shared, setShared } from "herdr";
+import { agents, checking, closeOverlay, hc, run, settings, setShared, shared, spaces, terminals, theme } from "herdr";
 import { inTerminals, panesByTab, tabName } from "./tabs.js";
 
 const RESULTS_HEIGHT = 320;
@@ -46,7 +46,8 @@ function spaceAvatar(name) {
 }
 
 export default class Find {
-  init(_props, cx) {
+  constructor(overlay, cx) {
+    this.overlay = overlay;
     this.filter = "";
     this.input = InputState.new({ placeholder: "Go to a tab, space or agent…" });
     this.input.on("change", (_e, cx) => {
@@ -55,13 +56,14 @@ export default class Find {
       cx.notify();
     });
     this.input.on("submit", (_e, cx) => this.go(this.rows().filter(r => r.kind !== "head")[this.at], cx));
-    this.input.focus();
-    cx.timer.after(600, () => this.input.focus());
     this.at = null;
     this.scroll = 0;
     this.showEarlier = false;
     this.machines = [];
     this.handle = cx.focus_handle();
+    if (checking()) return;
+    this.input.focus();
+    this.focusTimer = cx.timer.after(600, () => this.input.focus());
     cx.spawn(async (cx) => {
       try {
         const r = await hc(["machine", "ls", "--json"]);
@@ -72,7 +74,13 @@ export default class Find {
   }
 
   close() {
-    closeOverlay(props().overlay);
+    this.focusTimer?.cancel();
+    this.input.release();
+    this.handle.release();
+  }
+
+  dismiss() {
+    closeOverlay(this.overlay);
   }
 
   rows() {
@@ -123,7 +131,7 @@ export default class Find {
       cx.notify();
       return;
     }
-    this.close();
+    this.dismiss();
     if (r.kind === "ctx") inTerminals("tab.select", { id: r.ctx.id });
     else if (r.kind === "new") inTerminals("tab.new");
     else if (r.kind === "space") inTerminals("space.new", { machine: r.machine ?? "" });
@@ -247,19 +255,19 @@ export default class Find {
       .text_size(13)
       .on_key_down((e, cx) => {
         const k = e.key;
-        if (k === "escape") return this.close();
+        if (k === "escape") return this.dismiss();
         if (k === "down") this.at = (this.at + 1) % pickable.length;
         else if (k === "up") this.at = (this.at + pickable.length - 1) % pickable.length;
         else if (k === "d" && e.modifiers.control) {
           if (sel?.kind === "ctx") {
-            this.close();
+            this.dismiss();
             run("tab.close", { id: sel.ctx.id });
           }
         } else return;
         cx.stop_propagation();
         cx.notify();
       })
-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Find")).child(div().id("picker-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
+      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Find")).child(div().id("picker-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.dismiss()).child("Esc")))
       .child(
         h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(9).border_1().border_color(t.accent).bg(t.background)
           .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.dim))

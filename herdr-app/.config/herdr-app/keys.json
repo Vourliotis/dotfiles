@@ -50,6 +50,8 @@
     "` w": "space-tree.pick-space",
     "` shift-n": "space-tree.new-space",
     "` f": "mod.open:space-tree",
+    "` shift-f": "pane.zoom",
+    "` r": "space-tree.resize",
     "` shift-d": "space.close",
     "` c": "tab.new",
     "` p": "tab.prev",
