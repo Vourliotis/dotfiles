@@ -1,0 +1,9 @@
+{
+  "title": "Todos",
+  "place": "none",
+  "overlay": { "kind": "dialog", "width": 420 },
+  "palette": [
+    { "title": "Add todo", "command": "mod.open", "args": { "name": "todos" } },
+    { "title": "Show Todos", "command": "sidebar-tabs.show-todos" }
+  ]
+}
