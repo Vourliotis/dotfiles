@@ -1,0 +1,13 @@
+{
+  "title": "Vim Copy Mode",
+  "place": "none",
+  "overlay": { "kind": "popup", "width": 2, "height": 2, "frame": "none" },
+  "palette": [
+    {
+      "title": "Vim Copy Mode",
+      "command": "mod.open",
+      "args": { "name": "vim-copy" },
+      "words": "terminal scrollback select yank vim"
+    }
+  ]
+}
