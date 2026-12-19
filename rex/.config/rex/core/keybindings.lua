@@ -8,8 +8,6 @@ unbind('ctrl+g') -- favorites
 unbind('ctrl+k') -- switch session
 unbind('ctrl+n') -- new window
 unbind('ctrl+p') -- go to
-unbind('ctrl+[') -- previous pane (ctrl+[ is Escape)
-unbind('ctrl+]') -- next pane
 
 -- Send ctrl+enter as its own key, instead of the newline Windows types for it
 bind('ctrl+enter', 'pane.send_key', { key = 'ctrl+enter' })
