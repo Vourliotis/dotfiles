@@ -44,15 +44,21 @@ function openSpacePicker() {
   openOverlay({ mod: "space-tree", kind: "dialog", width: 360, props: { picker: "spaces" } });
 }
 
-function syncSidebarMargin() {
+function syncSidebarMargins() {
   const root = layout();
-  const sidebar = root?.children?.find(node => node.id === "sidebar");
-  const margin = workView(root)
+  const body = workView(root)
     ?.children?.find(node => node.id === "terminals-view")
-    ?.children?.find(node => node.id === "work-body")
-    ?.children?.find(node => node.id === "sheet-left-margin");
-  if (margin && Boolean(margin.hidden) === Boolean(sidebar?.hidden)) {
-    run(sidebar?.hidden ? "layout.show" : "layout.hide", { id: margin.id });
+    ?.children?.find(node => node.id === "work-body");
+  // Leave a gutter at the window edge; an open sidebar meets the resize divider.
+  for (const [sidebarId, marginId] of [
+    ["sidebar", "sheet-left-margin"],
+    ["right-sidebar", "sheet-right-margin"],
+  ]) {
+    const sidebar = root?.children?.find(node => node.id === sidebarId);
+    const margin = body?.children?.find(node => node.id === marginId);
+    if (sidebar && margin && Boolean(margin.hidden) === Boolean(sidebar.hidden)) {
+      run(sidebar.hidden ? "layout.show" : "layout.hide", { id: margin.id });
+    }
   }
 }
 
@@ -89,7 +95,7 @@ export default class Controls {
       this.previous = this.current;
       this.current = pane;
     }
-    if (!checking()) syncSidebarMargin();
+    if (!checking()) syncSidebarMargins();
     return div();
   }
 }
