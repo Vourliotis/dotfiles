@@ -53,6 +53,7 @@
     "` u": "tab-unread.mark",
     "` [": "mod.open:vim-copy",
     "` shift-n": "space-tree.new-space",
+    "` shift-m": "space-tree.pick-machine",
     "` f": "mod.open:space-tree",
     "` shift-f": "pane.zoom",
     "` r": "space-tree.resize",

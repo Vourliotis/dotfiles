@@ -33,15 +33,14 @@ function stepPane(delta) {
   run("pane.focus", { pane: list[(index + delta + list.length) % list.length].id });
 }
 
-function newSpace() {
-  const machine = activeSpace()?.machine ?? "";
+export function promptNewSpace(machine) {
   openOverlay({ mod: "prompt", kind: "dialog", width: 360, props: {
     title: "New space", command: { name: "space.new", args: { machine } },
   } });
 }
 
-function openSpacePicker() {
-  openOverlay({ mod: "space-tree", kind: "dialog", width: 360, props: { picker: "spaces" } });
+function openPicker(picker) {
+  openOverlay({ mod: "space-tree", kind: "dialog", width: 360, props: { picker } });
 }
 
 function syncSidebarLayout() {
@@ -76,8 +75,9 @@ export default class Controls {
     cx.spawn(async () => {
       for (;;) {
         switch (await nextCommand()) {
-          case "pick-space": openSpacePicker(); break;
-          case "new-space": newSpace(); break;
+          case "pick-space": openPicker("spaces"); break;
+          case "pick-machine": openPicker("machines"); break;
+          case "new-space": promptNewSpace(activeSpace()?.machine ?? ""); break;
           case "resize": openResizeMode(); break;
           case "next-tab": stepTab(1); break;
           case "previous-tab": stepTab(-1); break;

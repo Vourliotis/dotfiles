@@ -15,7 +15,7 @@ export default class SpaceTree extends View {
     else if (!overlay) this.view = new Sidebar();
     else if (picker === "resize") this.view = new ResizeMode({ overlay, pane }, cx);
     else if (picker === "spaces") this.view = new SpacePicker(overlay, cx);
-    else this.view = new Find(overlay, cx);
+    else this.view = new Find(overlay, cx, picker);
   }
 
   close() {

@@ -6,7 +6,8 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, checking, closeOverlay, hc, run, settings, setShared, shared, spaces, terminals, theme } from "herdr";
+import { agents, checking, closeOverlay, hc, machines, run, settings, setShared, shared, spaces, terminals, theme } from "herdr";
+import { promptNewSpace } from "./controls.js";
 import { inTerminals, panesByTab, tabName } from "./tabs.js";
 
 const RESULTS_HEIGHT = 320;
@@ -45,14 +46,45 @@ function spaceAvatar(name) {
   return EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?");
 }
 
+// Prefer exact names, then prefixes, then letters close together in order.
+function matchScore(name, query) {
+  if (!query) return 0;
+  const text = name.toLowerCase();
+  if (text === query) return -2;
+  if (text.startsWith(query)) return -1;
+  let next = 0, gaps = 0;
+  for (const letter of query) {
+    const at = text.indexOf(letter, next);
+    if (at < 0) return null;
+    gaps += (at - next) * (next ? 2 : 1);
+    next = at + letter.length;
+  }
+  return gaps;
+}
+
+function machineRows(connected, filter) {
+  // A connected machine may have no open spaces or no layout document yet.
+  const names = new Set([""]);
+  for (const m of machines()) if (m.name && m.layout === "ready") names.add(m.name);
+  for (const s of spaces()) if (s.machine) names.add(s.machine);
+  for (const name of connected) names.add(name);
+
+  const query = filter.trim().toLowerCase();
+  return [...names].map(machine => {
+    const label = machine || "This computer";
+    return { kind: "machine", machine, label, score: matchScore(label, query) };
+  }).filter(r => r.score !== null).sort((a, b) => a.score - b.score);
+}
+
 export default class Find {
-  constructor(overlay, cx) {
+  constructor(overlay, cx, picker) {
+    this.pickMachine = picker === "machines";
     this.overlay = overlay;
     this.filter = "";
-    this.input = InputState.new({ placeholder: "Go to a tab, space or agent…" });
+    this.input = InputState.new({ placeholder: this.pickMachine ? "Machine" : "Go to a tab, space or agent…" });
     this.input.on("change", (_e, cx) => {
       this.filter = this.input.value();
-      this.at = this.filter ? Math.max(0, this.rows().filter(r => r.kind !== "head").findIndex(r => r.kind === "ctx")) : 0;
+      this.at = !this.pickMachine && this.filter ? Math.max(0, this.rows().filter(r => r.kind !== "head").findIndex(r => r.kind === "ctx")) : 0;
       cx.notify();
     });
     this.input.on("submit", (_e, cx) => this.go(this.rows().filter(r => r.kind !== "head")[this.at], cx));
@@ -84,6 +116,7 @@ export default class Find {
   }
 
   rows() {
+    if (this.pickMachine) return machineRows(this.machines, this.filter);
     const f = this.filter.toLowerCase();
     const all = agents();
     const programs = panesByTab();
@@ -132,7 +165,8 @@ export default class Find {
       return;
     }
     this.dismiss();
-    if (r.kind === "ctx") inTerminals("tab.select", { id: r.ctx.id });
+    if (r.kind === "machine") promptNewSpace(r.machine);
+    else if (r.kind === "ctx") inTerminals("tab.select", { id: r.ctx.id });
     else if (r.kind === "new") inTerminals("tab.new");
     else if (r.kind === "space") inTerminals("space.new", { machine: r.machine ?? "" });
   }
@@ -147,18 +181,23 @@ export default class Find {
     const rows = this.rows();
     const pickable = rows.filter((r) => r.kind !== "head");
     // Opens on where you are.
-    if (this.at === null) this.at = Math.max(0, pickable.findIndex((r) => r.kind === "ctx" && r.w.active && r.ctx.active));
-    this.at = Math.min(this.at, pickable.length - 1);
+    if (this.at === null) {
+      const active = spaces().find(s => s.active)?.machine ?? "";
+      this.at = pickable.findIndex(r => this.pickMachine
+        ? r.machine === active : r.kind === "ctx" && r.w.active && r.ctx.active);
+    }
+    this.at = Math.max(0, Math.min(this.at, pickable.length - 1));
     const sel = pickable[this.at];
     // One continuous strip: each row (and the group title before it) at a fixed
     // y. Scrolling moves the strip only as far as it takes to keep the selected
     // row in view, so the arrows can't run the selection off the list.
-    const H = { head: 29, earlier: 35, new: 36, ctx: 32, space: 32 };
+    const H = { head: 29, earlier: 35, new: 36, ctx: 32, space: 32, machine: 32 };
     const tops = [];
     let y = 0;
     rows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 32; });
     const total = y;
-    const height = Math.min(RESULTS_HEIGHT, this.listHeight ?? RESULTS_HEIGHT);
+    const listHeight = this.pickMachine ? Math.min(RESULTS_HEIGHT, Math.max(H.machine, total)) : RESULTS_HEIGHT;
+    const height = Math.min(listHeight, this.listHeight ?? listHeight);
     const fixed = total > height;
     const maxScroll = Math.max(0, total - height);
     this.scroll = Math.max(0, Math.min(this.scroll, maxScroll));
@@ -204,6 +243,14 @@ export default class Find {
           .child(`earlier: ${r.count} quiet space${r.count > 1 ? "s" : ""} ${this.showEarlier ? "▴" : "▾"}`);
       }
       const on = r === sel;
+      if (r.kind === "machine") {
+        return h_flex().id(`machine:${r.machine}`).h(H.machine).px(10).gap(10).items_center()
+          .rounded(7).cursor_pointer().text_color(t.foreground)
+          .when(on, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
+          .on_click(() => this.go(r))
+          .child(svg(`mods/workspace-chrome/${r.machine ? "server" : "monitor"}.svg`).size(14).flex_none().text_color(t.muted))
+          .child(div().flex_1().truncate().child(r.label));
+      }
       if (r.kind === "new" || r.kind === "space") {
         const label = r.kind === "new" ? "new tab" : r.machine ? `new space on ${r.machine}` : "new space";
         return h_flex()
@@ -256,9 +303,10 @@ export default class Find {
       .on_key_down((e, cx) => {
         const k = e.key;
         if (k === "escape") return this.dismiss();
+        if (!pickable.length) return;
         if (k === "down") this.at = (this.at + 1) % pickable.length;
         else if (k === "up") this.at = (this.at + pickable.length - 1) % pickable.length;
-        else if (k === "d" && e.modifiers.control) {
+        else if (!this.pickMachine && k === "d" && e.modifiers.control) {
           if (sel?.kind === "ctx") {
             this.dismiss();
             run("tab.close", { id: sel.ctx.id });
@@ -267,7 +315,7 @@ export default class Find {
         cx.stop_propagation();
         cx.notify();
       })
-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Find")).child(div().id("picker-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.dismiss()).child("Esc")))
+      .when(!this.pickMachine, el => el.child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Find")).child(div().id("picker-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.dismiss()).child("Esc"))))
       .child(
         h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(9).border_1().border_color(t.accent).bg(t.background)
           .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.dim))
@@ -280,9 +328,10 @@ export default class Find {
             this.listHeight = size.height / settings().zoom;
             cx.notify();
           })
-          .h(RESULTS_HEIGHT)
+          .h(listHeight)
           .min_h(0)
-          .mb(6)
+          .when(!this.pickMachine, el => el.mb(6))
+          .when(!rows.length, el => el.child(div().px(10).py(6).text_color(t.dim).child("No matches")))
           .when(fixed, (el) =>
             el.overflow_hidden().on_scroll_wheel((e, cx) => {
               this.scroll = Math.max(0, Math.min(this.scroll - e.delta.y, maxScroll));
