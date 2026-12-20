@@ -106,29 +106,10 @@
       "children": [
         {
           "id": "sidebar-top",
-          "type": "row",
-          "children": [
-            {
-              "id": "window-controls",
-              "type": "block",
-              "content": {
-                "mod": "space-tree",
-                "props": { "part": "titlebar" }
-              },
-              "window_drag": true
-            },
-            {
-              "id": "sidebar-fold",
-              "type": "block",
-              "content": {
-                "mod": "sheet-side",
-                "props": { "part": "top" }
-              },
-              "size": { "px": 38 },
-              "window_drag": true
-            }
-          ],
-          "size": { "px": 40 },
+          "type": "block",
+          "content": { "mod": "space-tree", "props": { "part": "titlebar" } },
+          "window_drag": true,
+          "size": { "px": 36 },
           "resizable": false
         },
         {
@@ -248,6 +229,12 @@
                         "outside": "chrome"
                       },
                       "divider": { "width": 1, "color": "border" }
+                    },
+                    {
+                      "id": "sheet-right-margin",
+                      "type": "row",
+                      "children": [],
+                      "size": { "px": 8 }
                     }
                   ],
                   "resizable": false
