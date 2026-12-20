@@ -4,7 +4,7 @@ import { checking, openOverlay, run, settings, shared, spaces, theme, window } f
 import { isSidebarNarrow } from "./chrome.js";
 import { machineStates, readConnections } from "./connections.js";
 import Reorder from "./reorder.js";
-import { inTerminals, panesByTab, tabName } from "./tabs.js";
+import { inTerminals, panesByTab, tabInfo } from "./tabs.js";
 import { ROW_GAP, describeTree } from "./tree.js";
 
 const LIST_INSET = 8;
@@ -24,20 +24,32 @@ function tabStatus(tab, ps) {
     tab.status === status || ps.some(p => p.status === status));
 }
 
-function programIcon(t, program, size = 14, mod = null) {
-  if (!program?.icon || program.shell) return icon(mod ? "layers" : "terminal", size).text_color(t.muted);
+function programIcon(t, pane) {
+  const program = pane?.program;
+  const size = 16;
+  if (program?.shell) return h_flex().size(18).items_center().justify_center().rounded(5).bg(t.hover)
+    .child(icon("terminal", 14).text_color(t.ansi6));
+  if (!program?.icon) return icon(pane?.mod ? "layers" : "terminal", size).text_color(t.muted);
   return program.tint ? svg(program.icon).size(size).flex_none().text_color(t.foreground)
     : image(program.icon).size(size).flex_none();
 }
 
-function iconStack(t, ps) {
-  if (ps.length < 2) return h_flex().w(20).flex_none().justify_center()
-    .child(programIcon(t, ps[0]?.program, 15, ps[0]?.mod));
-  const step = Math.min(10, 35 / (ps.length - 1));
-  return div().relative().w(20 + step * (ps.length - 1)).h(20).flex_none()
-    .children(ps.map((pane, i) => h_flex().absolute().top(0).left(step * i).size(20).rounded(6)
-      .items_center().justify_center().border_1().border_color(t.border).bg(t.raised)
-      .child(programIcon(t, pane.program, 12, pane.mod))));
+function tabIcons(t, panes, lead, narrow, selected) {
+  const icons = new Map();
+  for (const pane of [lead, ...panes]) {
+    const program = pane?.program;
+    const key = program?.shell ? "terminal" : program?.icon ?? (pane?.mod ? "layers" : "terminal");
+    if (!icons.has(key)) icons.set(key, pane);
+    if (narrow) break;
+  }
+  if (icons.size === 1) return h_flex().w(20).flex_none().justify_center().child(programIcon(t, lead));
+
+  // Keep the label readable even in tabs with many different programs.
+  const step = Math.min(14, 42 / (icons.size - 1));
+  return div().relative().w(20 + step * (icons.size - 1)).h(20).flex_none()
+    .children([...icons.values()].map((pane, i) => h_flex().absolute().left(i * step).top(0)
+      .size(20).items_center().justify_center().rounded(6).bg(selected ? t.selection : t.chrome)
+      .child(programIcon(t, pane))));
 }
 
 const connectionLabels = {
@@ -113,7 +125,7 @@ export default class Sidebar {
 
   tabRow(t, space, tab, item, ps, narrow, unread) {
     const selected = space.active && tab.active;
-    const name = tabName(tab, ps);
+    const { lead, name } = tabInfo(tab, ps);
     const status = tabStatus(tab, ps);
     const labels = [name, ps.map(p => p.program?.name ?? p.mod ?? "Terminal").join(" · ")];
     if (unread) labels.push("Marked unread");
@@ -135,7 +147,7 @@ export default class Sidebar {
       })
       .on_click(() => { if (!this.reorder.suppressClick) inTerminals("tab.select", { id: tab.id }); })
       .when(narrow, el => el.justify_center().relative())
-      .child(iconStack(t, narrow ? ps.slice(0, 1) : ps))
+      .child(tabIcons(t, ps, lead, narrow, selected))
       .when(!narrow, el => el.child(div().flex_1().min_w(0).truncate().text_size(12.5)
         .text_color(selected ? t.foreground : t.muted).when(selected, d => d.font_medium()).child(name)))
       .when(narrow && !!railStatus, el => el.child(railDot(t[railStatus], 3)))

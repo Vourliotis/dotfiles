@@ -19,8 +19,12 @@ export function panesByTab() {
   return programs;
 }
 
-export function tabName(tab, ps) {
-  const lead = ps.find(p => p.program?.agent) ?? ps[0];
+export function tabInfo(tab, panes = []) {
+  const lead = panes.find(p => p.program?.agent) ?? panes[0];
+  return { lead, name: tabName(tab, lead) };
+}
+
+function tabName(tab, lead) {
   const program = lead?.program?.name;
   if (tab.named && tab.name !== program) return tab.name;
   if (lead?.program?.agent) {

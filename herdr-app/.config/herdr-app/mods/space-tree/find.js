@@ -9,7 +9,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, closeOverlay, machines, run, settings, setShared, shared, spaces, terminals, theme } from "herdr";
 import { readConnections } from "./connections.js";
 import { promptNewSpace } from "./controls.js";
-import { inTerminals, panesByTab, tabName } from "./tabs.js";
+import { inTerminals, panesByTab, tabInfo } from "./tabs.js";
 
 const RESULTS_HEIGHT = 320;
 
@@ -132,7 +132,7 @@ export default class Find {
       const ctxs = w.tabs
         .map((ctx) => {
           const mine = all.filter((a) => a.tab === ctx.id);
-          return { w, ctx, mine, label: tabName(ctx, programs.get(ctx.id) ?? []), team: teamOf(mine.map((a) => a.address)) };
+          return { w, ctx, mine, label: tabInfo(ctx, programs.get(ctx.id)).name, team: teamOf(mine.map((a) => a.address)) };
         })
         .filter((c) => !f || [w.name, c.label, ...c.mine.map((a) => a.program?.name ?? "")].join(" ").toLowerCase().includes(f));
       return { w, ctxs };
