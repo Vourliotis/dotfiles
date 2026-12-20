@@ -1,6 +1,6 @@
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { checking, focused, layout, nextCommand, openOverlay, panes, run, spaces } from "herdr";
+import { checking, focused, layout, nextCommand, openOverlay, panes, run, spaces, window } from "herdr";
 import { openResizeMode } from "./resize.js";
 import { inTerminals, workView } from "./tabs.js";
 
@@ -44,8 +44,16 @@ function openSpacePicker() {
   openOverlay({ mod: "space-tree", kind: "dialog", width: 360, props: { picker: "spaces" } });
 }
 
-function syncSidebarMargins() {
+function syncSidebarLayout() {
   const root = layout();
+  // The titlebar only needs a drag area and window controls outside fullscreen.
+  const titlebar = root?.children?.find(node => node.id === "sidebar")
+    ?.children?.find(node => node.id === "sidebar-top");
+  const fullscreen = window()?.fullscreen;
+  if (titlebar && fullscreen != null && Boolean(titlebar.hidden) !== fullscreen) {
+    run(fullscreen ? "layout.hide" : "layout.show", { id: titlebar.id });
+  }
+
   const body = workView(root)
     ?.children?.find(node => node.id === "terminals-view")
     ?.children?.find(node => node.id === "work-body");
@@ -95,7 +103,7 @@ export default class Controls {
       this.previous = this.current;
       this.current = pane;
     }
-    if (!checking()) syncSidebarMargins();
+    if (!checking()) syncSidebarLayout();
     return div();
   }
 }
