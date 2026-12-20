@@ -53,7 +53,7 @@ export default class Sidebar {
     return h_flex().id(`space-tree-${row.id}`).h(row.height).pt(6).px(HEADING_INSET).gap(8).items_center()
       .text_color(t.muted)
       .child(icon(row.machine ? "server" : "monitor", 14))
-      .child(div().min_w(0).truncate().text_size(13).font_semibold().text_color(t.foreground).child(row.name))
+      .child(div().min_w(0).truncate().text_size(13).font_semibold().child(row.name))
       .child(div().flex_1().min_w(0).h(1).bg(t.border));
   }
 
@@ -72,7 +72,7 @@ export default class Sidebar {
         openOverlay({ mod: "menu", kind: "popup", width: 216,
           props: { tab: "space", target: { id: space.id } } });
       })
-      .child(div().min_w(0).truncate().text_size(12).font_semibold().text_color(t.muted)
+      .child(div().min_w(0).truncate().text_size(12).font_semibold().text_color(t.foreground)
         .child(narrow ? [...name][0]?.toUpperCase() || "?" : name));
   }
 
