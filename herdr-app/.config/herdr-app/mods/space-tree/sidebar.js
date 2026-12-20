@@ -10,7 +10,7 @@ import { ROW_GAP, describeTree } from "./tree.js";
 const LIST_INSET = 8;
 const RAIL_INSET = 2;
 const HEADING_INSET = 8;
-const TAB_SPACING = { indent: 6, end: 8, gap: 6 };
+const TAB_SPACING = { indent: 6, end: 8, gap: 8 };
 
 const icon = (name, size = 14) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const leadingEmoji = /^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)/u;
@@ -107,10 +107,11 @@ export default class Sidebar {
   spaceRow(t, space, item, narrow) {
     const emoji = leadingEmoji.exec(space.name)?.[0];
     const name = (emoji && space.name.slice(emoji.length).trim()) || space.name;
-    return h_flex().id(`space-tree-space-${space.id}`).h(item.height).pt(4).px(HEADING_INSET).min_w(0)
+    return h_flex().id(`space-tree-space-${space.id}`).h(item.height).px(HEADING_INSET).min_w(0)
       .items_center().flex_none()
       .when(narrow, el => el.justify_center()).cursor_pointer()
-      .when(this.reorder.drag?.active, el => el.cursor_grabbing()).when(!this.reorder.drag?.active, el => el.tooltip(space.name))
+      .when(this.reorder.drag?.active, el => el.cursor_grabbing())
+      .when(!this.reorder.drag?.active, el => el.tooltip(space.name).rounded(6).hover(s => s.bg(t.hover)))
       .accessibility_label(space.name)
       .on_mouse_down("left", (e, cx) => this.reorder.press(item, e, cx))
       .on_click(() => { if (!this.reorder.suppressClick) inTerminals("space.select", { id: space.id }); })
@@ -119,7 +120,7 @@ export default class Sidebar {
         openOverlay({ mod: "menu", kind: "popup", width: 216,
           props: { tab: "space", target: { id: space.id } } });
       })
-      .child(div().min_w(0).truncate().text_size(12).font_semibold().text_color(t.foreground)
+      .child(div().min_w(0).truncate().text_size(12.5).font_semibold().text_color(t.foreground)
         .child(narrow ? [...name][0]?.toUpperCase() || "?" : name));
   }
 
@@ -137,9 +138,9 @@ export default class Sidebar {
       .when(!narrow, el => el.pl(TAB_SPACING.indent).pr(TAB_SPACING.end).gap(TAB_SPACING.gap))
       .min_w(0).rounded(6).items_center().flex_none().cursor_pointer()
       .when(this.reorder.drag?.active, el => el.cursor_grabbing())
-      .when(!this.reorder.drag?.active, el => el.tooltip(details).hover(s => s.bg(selected ? t.selected : t.hover)))
+      .when(!this.reorder.drag?.active, el => el.tooltip(details).hover(s => s.bg(selected ? t.selection : t.hover)))
       .accessibility_label(details.replace(/\n/g, ", "))
-      .when(selected, el => el.bg(t.selected))
+      .when(selected, el => el.bg(t.selection))
       .on_mouse_down("left", (e, cx) => this.reorder.press(item, e, cx, () => run("tab.rename", { id: tab.id })))
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
@@ -148,7 +149,7 @@ export default class Sidebar {
       .on_click(() => { if (!this.reorder.suppressClick) inTerminals("tab.select", { id: tab.id }); })
       .when(narrow, el => el.justify_center().relative())
       .child(tabIcons(t, ps, lead, narrow, selected))
-      .when(!narrow, el => el.child(div().flex_1().min_w(0).truncate().text_size(12.5)
+      .when(!narrow, el => el.child(div().flex_1().min_w(0).truncate().text_size(13)
         .text_color(selected ? t.foreground : t.muted).when(selected, d => d.font_medium()).child(name)))
       .when(narrow && !!railStatus, el => el.child(railDot(t[railStatus], 3)))
       .when(narrow && unreadDot, el => el.child(railDot(t.done, railStatus ? 11 : 3)))
@@ -191,7 +192,7 @@ export default class Sidebar {
           .on_scroll_wheel((_e, cx) => this.reorder.hidePreview(cx))
           .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
           // In-flow slots give the scrollbar and scroll_to_item their normal geometry.
-          .children(rows.map(row => div().h(row.height).flex_none()))
+          .children(rows.map(row => div().h(row.slot).flex_none()))
           .children(rows.map(paint))));
   }
 }

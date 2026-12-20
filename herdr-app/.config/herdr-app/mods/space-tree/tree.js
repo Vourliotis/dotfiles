@@ -1,13 +1,13 @@
-const SPACE_HEIGHT = 26;
-const TAB_HEIGHT = 30;
+const SPACE_HEIGHT = 24;
+const TAB_HEIGHT = 32;
 const MACHINE_HEIGHT = 32;
 export const ROW_GAP = 2;
 
 export function describeTree(all, machineNames = []) {
   const rows = [], targets = { space: [], tab: [] };
   let top = 0;
-  const add = (row, height) => {
-    const entry = { ...row, top, height, bottom: top + height };
+  const add = (row, height, inset = 0) => {
+    const entry = { ...row, top: top + inset, height, slot: height + inset, bottom: top + inset + height };
     rows.push(entry);
     top = entry.bottom + ROW_GAP;
     return entry;
@@ -26,7 +26,8 @@ export function describeTree(all, machineNames = []) {
       }, MACHINE_HEIGHT);
     }
     for (const space of spaces) {
-      const header = add({ kind: "space", id: space.id, group: machine, space }, SPACE_HEIGHT);
+      const inset = space === spaces[0] ? 2 : 8;
+      const header = add({ kind: "space", id: space.id, group: machine, space }, SPACE_HEIGHT, inset);
       for (const tab of space.tabs) {
         targets.tab.push(add({ kind: "tab", id: tab.id, group: space.id, tab, space }, TAB_HEIGHT));
       }
