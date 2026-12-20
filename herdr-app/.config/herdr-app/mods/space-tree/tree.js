@@ -1,6 +1,6 @@
 const SPACE_HEIGHT = 29;
 const TAB_HEIGHT = 28;
-const MACHINE_HEIGHT = 36;
+const MACHINE_HEIGHT = 24;
 export const ROW_GAP = 2;
 
 export function describeTree(all, showMachines) {

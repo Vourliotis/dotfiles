@@ -115,7 +115,7 @@ export default class Sidebar {
     const { folded: narrow } = sidebarState();
     const all = spaces();
     const unread = new Set(shared("tab-unread.tabs") ?? []);
-    const showMachines = !narrow;
+    const showMachines = !narrow && all.some(space => space.machine != null);
     const programs = panesByTab();
     const { rows, targets } = describeTree(all, showMachines);
     const positions = this.reorder.positions(all, showMachines);
