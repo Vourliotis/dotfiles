@@ -99,7 +99,7 @@
           "type": "block",
           "content": { "mod": "space-tree", "props": { "part": "titlebar" } },
           "window_drag": true,
-          "size": { "px": 32 },
+          "size": { "px": 48 },
           "resizable": false
         },
         {
@@ -163,7 +163,7 @@
                             "tab": "active",
                             "pane": {
                               "header": {
-                                "content": { "mod": "sheet-pane" },
+                                "content": { "mod": "space-tree", "props": { "part": "pane-header" } },
                                 "height": 32,
                                 "program_background": true
                               },
@@ -323,5 +323,5 @@
   "background": "chrome",
   "terminal_padding": [6, 18],
   "titlebar": "none",
-  "traffic_lights": [12, 16]
+  "traffic_lights": [26, 21]
 }
