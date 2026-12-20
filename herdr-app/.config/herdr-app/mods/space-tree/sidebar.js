@@ -8,8 +8,8 @@ import { ROW_GAP, describeTree } from "./tree.js";
 
 const LIST_INSET = 8;
 const RAIL_INSET = 2;
-const HEADING_INSET = 3;
-const TAB_SPACING = { indent: 8, end: 6, gap: 6 };
+const HEADING_INSET = 8;
+const TAB_SPACING = { indent: 6, end: 8, gap: 6 };
 
 const icon = (name, size = 14) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const leadingEmoji = /^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)/u;
@@ -50,7 +50,7 @@ export default class Sidebar {
   }
 
   machineRow(t, row) {
-    return h_flex().id(`space-tree-${row.id}`).h(row.height).pt(6).px(HEADING_INSET).gap(8).items_center()
+    return h_flex().id(`space-tree-${row.id}`).h(row.height).pt(12).px(HEADING_INSET).gap(10).items_center()
       .text_color(t.muted)
       .child(icon(row.machine ? "server" : "monitor", 14))
       .child(div().min_w(0).truncate().text_size(13).font_semibold().child(row.name))
@@ -60,7 +60,7 @@ export default class Sidebar {
   spaceRow(t, space, item, narrow) {
     const emoji = leadingEmoji.exec(space.name)?.[0];
     const name = (emoji && space.name.slice(emoji.length).trim()) || space.name;
-    return h_flex().id(`space-tree-space-${space.id}`).h(item.height).px(HEADING_INSET).min_w(0)
+    return h_flex().id(`space-tree-space-${space.id}`).h(item.height).pt(4).px(HEADING_INSET).min_w(0)
       .items_center().flex_none()
       .when(narrow, el => el.justify_center()).cursor_pointer()
       .when(this.reorder.drag?.active, el => el.cursor_grabbing()).when(!this.reorder.drag?.active, el => el.tooltip(space.name))
@@ -88,7 +88,7 @@ export default class Sidebar {
     const railStatus = status === "done" ? null : status;
     return h_flex().id(`space-tree-tab-${tab.id}`).h(item.height)
       .when(!narrow, el => el.pl(TAB_SPACING.indent).pr(TAB_SPACING.end).gap(TAB_SPACING.gap))
-      .min_w(0).rounded(5).items_center().flex_none().cursor_pointer()
+      .min_w(0).rounded(6).items_center().flex_none().cursor_pointer()
       .when(this.reorder.drag?.active, el => el.cursor_grabbing())
       .when(!this.reorder.drag?.active, el => el.tooltip(details).hover(s => s.bg(selected ? t.selected : t.hover)))
       .accessibility_label(details.replace(/\n/g, ", "))

@@ -99,7 +99,7 @@
           "type": "block",
           "content": { "mod": "space-tree", "props": { "part": "titlebar" } },
           "window_drag": true,
-          "size": { "px": 36 },
+          "size": { "px": 32 },
           "resizable": false
         },
         {
