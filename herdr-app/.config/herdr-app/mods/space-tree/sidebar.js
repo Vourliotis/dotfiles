@@ -1,7 +1,7 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { openOverlay, run, settings, shared, spaces, theme } from "herdr";
-import { sidebarState } from "./chrome.js";
+import { isSidebarNarrow } from "./chrome.js";
 import Reorder from "./reorder.js";
 import { inTerminals, panesByTab, tabName } from "./tabs.js";
 import { ROW_GAP, describeTree } from "./tree.js";
@@ -112,7 +112,7 @@ export default class Sidebar {
 
   render() {
     const t = theme();
-    const { folded: narrow } = sidebarState();
+    const narrow = isSidebarNarrow();
     const all = spaces();
     const unread = new Set(shared("tab-unread.tabs") ?? []);
     const showMachines = !narrow && all.some(space => space.machine != null);
@@ -136,11 +136,6 @@ export default class Sidebar {
       return element.absolute().left(inset).right(inset).top(positions?.get(id) ?? row.top).transition("top", glide);
     };
     return v_flex().id("space-tree").size_full().min_h(0)
-      .when(!narrow, el => el.child(
-        h_flex().id("space-tree-search").mx(LIST_INSET).h(28).px(9).gap(8).flex_none().items_center().rounded(7)
-          .bg(t.hover).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.selected))
-          .on_click(() => run("app.palette")).child(image("frame/welcome/herdr.png").size(16).rounded(4).flex_none())
-          .child(div().min_w(0).truncate().text_size(12.5).child("Search or run"))))
       .child(div().id("space-tree-drag-area").flex_1().min_h(0).overflow_hidden()
         .on_window_mouse_move((e, cx) => this.reorder.dragMove(targets, zoom, e, cx))
         .on_window_mouse_up("left", (e, cx) => this.reorder.release(targets, zoom, e, cx))
