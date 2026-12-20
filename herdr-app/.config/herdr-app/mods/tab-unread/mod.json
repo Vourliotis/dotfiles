@@ -1,0 +1,7 @@
+{
+  "title": "Unread Tabs",
+  "place": "none",
+  "palette": [
+    { "title": "Mark tab unread", "command": "tab-unread.mark" }
+  ]
+}

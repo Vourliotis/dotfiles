@@ -1,6 +1,6 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { openOverlay, run, settings, spaces, theme } from "herdr";
+import { openOverlay, run, settings, shared, spaces, theme } from "herdr";
 import { sidebarState } from "./chrome.js";
 import Reorder from "./reorder.js";
 import { inTerminals, panesByTab, tabName } from "./tabs.js";
@@ -14,6 +14,8 @@ const TAB_SPACING = { indent: 8, end: 6, gap: 6 };
 const icon = (name, size = 14) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const leadingEmoji = /^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)/u;
 const statusLabels = { blocked: "Needs input", done: "Unread completion", working: "Working" };
+const statusDot = color => div().size(8).mx(2).rounded_full().flex_none().bg(color);
+const railDot = (color, inset) => div().absolute().right(inset).top(3).size(6).rounded_full().bg(color);
 const glide = { duration: 125, easing: "ease-out" };
 
 function tabStatus(tab, ps) {
@@ -74,12 +76,16 @@ export default class Sidebar {
         .child(narrow ? [...name][0]?.toUpperCase() || "?" : name));
   }
 
-  tabRow(t, space, tab, item, ps, narrow) {
+  tabRow(t, space, tab, item, ps, narrow, unread) {
     const selected = space.active && tab.active;
     const name = tabName(tab, ps);
     const status = tabStatus(tab, ps);
-    const details = [name, ps.map(p => p.program?.name ?? p.mod ?? "Terminal").join(" · "), statusLabels[status]]
-      .filter(Boolean).join("\n");
+    const labels = [name, ps.map(p => p.program?.name ?? p.mod ?? "Terminal").join(" · ")];
+    if (unread) labels.push("Marked unread");
+    if (status && !(unread && status === "done")) labels.push(statusLabels[status]);
+    const details = labels.filter(Boolean).join("\n");
+    const unreadDot = unread || status === "done";
+    const railStatus = status === "done" ? null : status;
     return h_flex().id(`space-tree-tab-${tab.id}`).h(item.height)
       .when(!narrow, el => el.pl(TAB_SPACING.indent).pr(TAB_SPACING.end).gap(TAB_SPACING.gap))
       .min_w(0).rounded(5).items_center().flex_none().cursor_pointer()
@@ -97,8 +103,10 @@ export default class Sidebar {
       .child(iconStack(t, narrow ? ps.slice(0, 1) : ps))
       .when(!narrow, el => el.child(div().flex_1().min_w(0).truncate().text_size(12.5)
         .text_color(selected ? t.foreground : t.muted).when(selected, d => d.font_medium()).child(name)))
-      .when(narrow && !!status, el => el.child(div().absolute().right(3).top(3).size(6).rounded_full().bg(t[status])))
-      .when(!narrow && (status === "blocked" || status === "done"), el => el.child(div().size(8).mx(2).rounded_full().flex_none().bg(t[status])))
+      .when(narrow && !!railStatus, el => el.child(railDot(t[railStatus], 3)))
+      .when(narrow && unreadDot, el => el.child(railDot(t.done, railStatus ? 11 : 3)))
+      .when(!narrow && unreadDot, el => el.child(statusDot(t.done)))
+      .when(!narrow && status === "blocked", el => el.child(statusDot(t.blocked)))
       .when(!narrow && status === "working", el => el.child(icon("spinner", 12).text_color(t.working).spin(900)));
   }
 
@@ -106,6 +114,7 @@ export default class Sidebar {
     const t = theme();
     const { folded: narrow } = sidebarState();
     const all = spaces();
+    const unread = new Set(shared("tab-unread.tabs") ?? []);
     const showMachines = !narrow;
     const programs = panesByTab();
     const { rows, targets } = describeTree(all, showMachines);
@@ -122,7 +131,7 @@ export default class Sidebar {
     const paint = row => {
       const { space, tab, kind, id } = row;
       const element = kind === "space" ? this.spaceRow(t, space, row, narrow)
-        : kind === "tab" ? this.tabRow(t, space, tab, row, programs.get(id) ?? [], narrow)
+        : kind === "tab" ? this.tabRow(t, space, tab, row, programs.get(id) ?? [], narrow, unread.has(id))
           : this.machineRow(t, row);
       return element.absolute().left(inset).right(inset).top(positions?.get(id) ?? row.top).transition("top", glide);
     };

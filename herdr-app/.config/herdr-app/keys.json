@@ -50,6 +50,7 @@
     "` ;": "space-tree.last-pane",
     "` w": "space-tree.pick-space",
     "` t": "mod.open:todos",
+    "` u": "tab-unread.mark",
     "` [": "mod.open:vim-copy",
     "` shift-n": "space-tree.new-space",
     "` f": "mod.open:space-tree",

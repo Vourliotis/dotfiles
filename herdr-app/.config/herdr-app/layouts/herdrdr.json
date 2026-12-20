@@ -270,6 +270,12 @@
           "size": { "px": 0 }
         },
         {
+          "id": "tab-unread",
+          "type": "block",
+          "content": { "mod": "tab-unread" },
+          "size": { "px": 0 }
+        },
+        {
           "id": "todos-controls",
           "type": "block",
           "content": {
