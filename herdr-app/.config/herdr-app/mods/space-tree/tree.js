@@ -3,30 +3,35 @@ const TAB_HEIGHT = 30;
 const MACHINE_HEIGHT = 32;
 export const ROW_GAP = 2;
 
-export function describeTree(all, showMachines) {
+export function describeTree(all, machineNames = []) {
   const rows = [], targets = { space: [], tab: [] };
-  let top = 0, machine;
+  let top = 0;
   const add = (row, height) => {
     const entry = { ...row, top, height, bottom: top + height };
     rows.push(entry);
     top = entry.bottom + ROW_GAP;
     return entry;
   };
+  // Keep paired machines visible even when their last space closes.
+  const groups = new Map(machineNames.map(name => [name, []]));
   for (const space of all) {
-    if (showMachines && space.machine !== machine) {
+    if (!groups.has(space.machine)) groups.set(space.machine, []);
+    groups.get(space.machine).push(space);
+  }
+  for (const [machine, spaces] of groups) {
+    if (machineNames.length) {
       add({
-        kind: "machine",
-        id: `machine:${space.machine ?? ""}`,
-        machine: space.machine,
-        name: space.machine ?? "This computer",
+        kind: "machine", id: `machine:${machine ?? ""}`, machine,
+        name: machine ?? "This computer",
       }, MACHINE_HEIGHT);
     }
-    machine = space.machine;
-    const header = add({ kind: "space", id: space.id, group: machine, space }, SPACE_HEIGHT);
-    for (const tab of space.tabs) {
-      targets.tab.push(add({ kind: "tab", id: tab.id, group: space.id, tab, space }, TAB_HEIGHT));
+    for (const space of spaces) {
+      const header = add({ kind: "space", id: space.id, group: machine, space }, SPACE_HEIGHT);
+      for (const tab of space.tabs) {
+        targets.tab.push(add({ kind: "tab", id: tab.id, group: space.id, tab, space }, TAB_HEIGHT));
+      }
+      targets.space.push({ ...header, bottom: top - ROW_GAP });
     }
-    targets.space.push({ ...header, bottom: top - ROW_GAP });
   }
   return { rows, targets };
 }

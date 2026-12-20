@@ -6,7 +6,8 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, checking, closeOverlay, hc, machines, run, settings, setShared, shared, spaces, terminals, theme } from "herdr";
+import { agents, checking, closeOverlay, machines, run, settings, setShared, shared, spaces, terminals, theme } from "herdr";
+import { readConnections } from "./connections.js";
 import { promptNewSpace } from "./controls.js";
 import { inTerminals, panesByTab, tabName } from "./tabs.js";
 
@@ -97,10 +98,10 @@ export default class Find {
     this.input.focus();
     this.focusTimer = cx.timer.after(600, () => this.input.focus());
     cx.spawn(async (cx) => {
-      try {
-        const r = await hc(["machine", "ls", "--json"]);
-        if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => m.state === "connected" && !m.temporary).map((m) => m.name);
-      } catch {}
+      const connections = await readConnections();
+      if (connections) {
+        this.machines = [...connections].filter(([, state]) => state === "connected").map(([name]) => name);
+      }
       cx.notify();
     });
   }

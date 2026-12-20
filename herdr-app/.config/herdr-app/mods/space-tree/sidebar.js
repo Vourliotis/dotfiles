@@ -1,7 +1,8 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { openOverlay, run, settings, shared, spaces, theme } from "herdr";
+import { checking, openOverlay, run, settings, shared, spaces, theme, window } from "herdr";
 import { isSidebarNarrow } from "./chrome.js";
+import { machineStates, readConnections } from "./connections.js";
 import Reorder from "./reorder.js";
 import { inTerminals, panesByTab, tabName } from "./tabs.js";
 import { ROW_GAP, describeTree } from "./tree.js";
@@ -39,22 +40,56 @@ function iconStack(t, ps) {
       .child(programIcon(t, pane.program, 12, pane.mod))));
 }
 
+const connectionLabels = {
+  connected: "Connected", connecting: "Connecting", loading: "Loading", needs_login: "Signed out",
+  unreachable: "Offline", disconnected: "Offline", asleep: "Asleep", unavailable: "Unavailable",
+};
+
 export default class Sidebar {
-  constructor() {
+  constructor(cx) {
     this.scroll = ScrollHandle.new();
     this.reorder = new Reorder(this.scroll);
+    this.connections = new Map();
+    if (checking()) return;
+    this.refresh(cx);
+    this.timer = cx.timer.every(15000, cx => {
+      if (window()?.visible) this.refresh(cx);
+    });
+  }
+
+  refresh(cx) {
+    if (this.refreshing) return;
+    this.refreshing = true;
+    cx.spawn(async cx => {
+      const current = await readConnections();
+      this.refreshing = false;
+      // Preserve the rows on a failed check, but never leave a stale green dot.
+      this.connections = current ?? new Map([...this.connections.keys()].map(name => [name, "unknown"]));
+      cx.notify();
+    });
   }
 
   close() {
+    this.timer?.cancel();
     this.scroll.release();
   }
 
-  machineRow(t, row) {
-    return h_flex().id(`space-tree-${row.id}`).h(row.height).pt(12).px(HEADING_INSET).gap(10).items_center()
-      .text_color(t.muted)
-      .child(icon(row.machine ? "server" : "monitor", 14))
-      .child(div().min_w(0).truncate().text_size(13).font_semibold().child(row.name))
-      .child(div().flex_1().min_w(0).h(1).bg(t.border));
+  machineRow(t, row, state) {
+    const connected = state === "connected";
+    const label = connectionLabels[state] ?? "Unknown";
+    const details = `${row.name} · ${label}`;
+    return h_flex().id(`space-tree-${row.id}`).h(row.height).pt(10).px(HEADING_INSET).gap(8).items_center()
+      .text_color(t.muted).tooltip(details).accessibility_label(details)
+      .child(h_flex().w(18).flex_none().justify_center().child(icon(row.machine ? "server" : "monitor", 15)))
+      .child(div().min_w(0).truncate().text_size(12).font_semibold()
+        .when(!connected, el => el.flex_1()).child(row.name))
+      .when(connected, el => el.child(div().flex_1().min_w(0).h(1).bg(t.border)))
+      .when(!connected, el => el.child(div().flex_none().text_size(11).child(label)))
+      .child(div().size(8).mx(2).flex_none().rounded_full()
+        // Cool the theme green so it stays distinct from the amber activity spinner.
+        .when(connected, el => el.bg(t.ansi2)
+          .child(div().size_full().rounded_full().bg(t.ansi6.slice(0, 7) + "99")))
+        .when(!connected, el => el.border_1().border_color(t.muted)));
   }
 
   spaceRow(t, space, item, narrow) {
@@ -115,10 +150,11 @@ export default class Sidebar {
     const narrow = isSidebarNarrow();
     const all = spaces();
     const unread = new Set(shared("tab-unread.tabs") ?? []);
-    const showMachines = !narrow && all.some(space => space.machine != null);
+    const states = machineStates(all, this.connections);
+    const machineNames = !narrow && states.size > 1 ? [...states.keys()] : [];
     const programs = panesByTab();
-    const { rows, targets } = describeTree(all, showMachines);
-    const positions = this.reorder.positions(all, showMachines);
+    const { rows, targets } = describeTree(all, machineNames);
+    const positions = this.reorder.positions(all, machineNames);
     const selectedAt = rows.findIndex(row => row.kind === "tab" && row.space.active && row.tab.active);
     const selected = rows[selectedAt]?.id;
     if (selectedAt >= 0 && (selected !== this.selected || selectedAt !== this.selectedAt)) {
@@ -132,7 +168,7 @@ export default class Sidebar {
       const { space, tab, kind, id } = row;
       const element = kind === "space" ? this.spaceRow(t, space, row, narrow)
         : kind === "tab" ? this.tabRow(t, space, tab, row, programs.get(id) ?? [], narrow, unread.has(id))
-          : this.machineRow(t, row);
+          : this.machineRow(t, row, states.get(row.machine));
       return element.absolute().left(inset).right(inset).top(positions?.get(id) ?? row.top).transition("top", glide);
     };
     return v_flex().id("space-tree").size_full().min_h(0)
