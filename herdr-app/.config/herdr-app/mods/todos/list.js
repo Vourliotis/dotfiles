@@ -3,7 +3,7 @@ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { focused, run, theme, window } from "herdr";
 import { edit } from "./dialog.js";
 import { openTodoMenu } from "./menu.js";
-import { complete, completed, pending } from "./store.js";
+import { complete, completed, deleteTodo, pending } from "./store.js";
 
 function groups(items) {
   const sections = new Map([[null, []]]);
@@ -64,6 +64,7 @@ export default class TodoList {
   }
 
   toggleCompleted(cx) {
+    this.deleteKey = null;
     this.showCompleted = !this.showCompleted;
     this.cursor = null;
     const rows = this.entries();
@@ -82,6 +83,7 @@ export default class TodoList {
   }
 
   focus(cx) {
+    this.deleteKey = null;
     const rows = this.entries();
     this.select(rows, this.index(rows));
     this.handle.focus();
@@ -101,6 +103,8 @@ export default class TodoList {
     const rows = this.entries();
     const at = this.index(rows);
     const entry = rows[at];
+    const armed = this.deleteKey;
+    this.deleteKey = null;
     if (key === "j" || key === "down") this.select(rows, at + 1);
     else if (key === "k" || key === "up") this.select(rows, at < 0 ? 0 : at - 1);
     else if (key === "h" || key === "escape") {
@@ -108,40 +112,53 @@ export default class TodoList {
       if (pane) run("pane.focus", { pane });
     } else if (key === "a") this.add(cx);
     else if (key === "c") this.toggleCompleted(cx);
-    else if (key === "u" && this.lastDone != null) this.undo();
+    else if (key === "u" && this.recent) this.undo(cx);
     else if (key === "r" && entry) edit(entry);
-    else if ((key === "enter" || key === "space" || key === "l") && entry) {
+    else if (key === "d" && entry?.kind === "todo" && !modifiers.shift && !event.is_held) {
+      if (armed?.id === entry.id && Date.now() < armed.until) this.change(entry.id, "delete", cx);
+      else this.deleteKey = { id: entry.id, until: Date.now() + 650 };
+    } else if ((key === "enter" || key === "space" || key === "l") && entry) {
       if (entry.kind === "group") edit(entry);
-      else this.toggleDone(entry.id, cx);
+      else this.change(entry.id, "toggle", cx);
     } else return;
     cx.stop_propagation();
     cx.notify();
   }
 
-  toggleDone(id, cx) {
-    const key = `todo:${id}`;
-    const at = this.entries().findIndex(entry => entry.key === key);
-    const restoring = Boolean(this.showCompleted);
-    complete(id, !restoring);
-    if (this.cursor === key) this.select(this.entries(), at);
-    if (restoring) {
-      if (this.lastDone === id) this.lastDone = null;
-      cx.notify();
-      return;
+  change(id, action, cx) {
+    const deleting = action === "delete";
+    const rows = this.entries();
+    const at = rows.findIndex(entry => entry.id === id);
+    if (at < 0) return;
+    const restore = this.showCompleted;
+    const undo = deleting ? deleteTodo(id) : complete(id, !restore);
+    if (!undo) return;
+    this.deleteKey = null;
+    if (this.index(rows) === at) {
+      const next = rows.slice(at + 1).find(r => r.kind === "todo")
+        ?? rows.slice(0, at).reverse().find(r => r.kind === "todo");
+      const remaining = this.entries();
+      this.select(remaining, remaining.findIndex(r => r.key === next?.key));
     }
     this.timer?.cancel();
-    this.lastDone = id;
+    this.recent = { id, undo, label: deleting ? "Deleted" : restore ? "Restored" : "Completed" };
     this.timer = cx.timer.after(5500, timerCx => {
-      this.lastDone = null;
+      this.recent = null;
       timerCx.notify();
     });
+    cx.notify();
   }
 
-  undo() {
+  undo(cx) {
+    if (!this.recent) return;
     this.timer?.cancel();
-    const id = this.lastDone;
-    this.lastDone = null;
-    complete(id, false);
+    const { id, undo } = this.recent;
+    this.recent = null;
+    undo();
+    const rows = this.entries();
+    const at = rows.findIndex(r => r.id === id);
+    if (at >= 0) this.select(rows, at);
+    cx.notify();
   }
 
   render() {
@@ -170,15 +187,15 @@ export default class TodoList {
             ? groupRow(entry, t).mt(index ? 12 : 2)
             : row(entry, t, archive, (_e, cx) => {
               cx.stop_propagation();
-              this.toggleDone(entry.id, cx);
+              this.change(entry.id, "toggle", cx);
             });
           return item.when(index === cursor, el => el.track_focus(this.handle)
             .when(highlight, focusedRow => focusedRow.focus(s => s.bg(t.selected).font_medium())));
         })))
-      .when(!archive && this.lastDone != null && completed().some(item => item.id === this.lastDone), el => el.child(
+      .when(!!this.recent, el => el.child(
         h_flex().h(30).px(8).flex_none().items_center().justify_between()
-          .child(div().text_size(12).text_color(t.muted).child("Completed"))
+          .child(div().text_size(12).text_color(t.muted).child(this.recent.label))
           .child(div().id("todo-undo").py(3).text_size(12).text_color(t.accent).tooltip("Undo (U)")
-            .cursor_pointer().hover(s => s.text_color(t.foreground)).on_click(() => this.undo()).child("Undo"))));
+            .cursor_pointer().hover(s => s.text_color(t.foreground)).on_click((_e, cx) => this.undo(cx)).child("Undo"))));
   }
 }

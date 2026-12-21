@@ -43,8 +43,15 @@ export function add(value) {
 
 export function complete(id, done = true) {
   const state = read();
+  const before = state.items.find(item => item.id === id);
+  if (!before) return;
   const doneAt = done ? Date.now() : null;
   write({ ...state, items: state.items.map(item => item.id === id ? { ...item, doneAt } : item) });
+  return () => {
+    const latest = read();
+    write({ ...latest, items: latest.items.map(item => item.id === id && item.doneAt === doneAt
+      ? { ...item, doneAt: before.doneAt } : item) });
+  };
 }
 
 function retainTodos(keep) {
@@ -54,7 +61,18 @@ function retainTodos(keep) {
 }
 
 export function deleteTodo(id) {
+  const original = read().items;
+  const index = original.findIndex(item => item.id === id);
+  if (index < 0) return;
+  const removed = original[index];
   retainTodos(item => item.id !== id);
+  return () => {
+    const state = read();
+    if (state.items.some(item => item.id === id)) return;
+    const items = [...state.items];
+    items.splice(index, 0, removed);
+    write({ ...state, items });
+  };
 }
 
 export function clearCompleted() {
