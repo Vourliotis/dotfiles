@@ -1,7 +1,7 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { checking, openOverlay, run, settings, shared, spaces, theme, window } from "herdr";
-import { isSidebarNarrow } from "./chrome.js";
+import { checking, openOverlay, run, shared, spaces, theme, window } from "herdr";
+import { syncSidebarChrome } from "./chrome.js";
 import { machineStates, readConnections } from "./connections.js";
 import Reorder from "./reorder.js";
 import { inTerminals, panesByTab, tabInfo } from "./tabs.js";
@@ -194,7 +194,7 @@ export default class Sidebar {
 
   render() {
     const t = theme();
-    const narrow = isSidebarNarrow();
+    const { narrow, minimumPx, zoom } = syncSidebarChrome(this.widthPx);
     const all = spaces();
     const unread = new Set(shared("tab-unread.tabs") ?? []);
     const states = machineStates(all, this.connections);
@@ -209,7 +209,6 @@ export default class Sidebar {
     }
     this.selected = selected;
     this.selectedAt = selectedAt;
-    const zoom = settings().zoom || 1;
     const inset = narrow ? RAIL_INSET : LIST_INSET;
     const paint = original => {
       const row = preview?.get(original.id) ?? original;
@@ -221,6 +220,12 @@ export default class Sidebar {
       return element.absolute().left(left).right(inset).top(row.top).transition("top", glide);
     };
     return v_flex().id("space-tree").size_full().min_h(0)
+      // layout() publishes the divider width on release. Use the live size during a drag.
+      .on_size_change(({ width }, cx) => {
+        if (width <= 0) return;
+        this.widthPx = width;
+        if ((width < minimumPx) !== narrow) cx.notify();
+      })
       .child(div().id("space-tree-drag-area").flex_1().min_h(0).overflow_hidden()
         .on_window_mouse_move((e, cx) => this.reorder.dragMove(targets, zoom, e, cx))
         .on_window_mouse_up("left", (e, cx) => this.reorder.release(targets, zoom, e, cx))
