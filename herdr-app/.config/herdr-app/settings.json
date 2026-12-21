@@ -1,26 +1,26 @@
 {
+  "appearance": "dark",
+  "font": "BerkeleyMono Nerd Font",
+  "font_ligatures": false,
+  "font_size": 15,
+  "font_weight": 500,
   "layouts": {
     "main": {
-      "space_marks": "color",
-      "helpers": "show"
+      "helpers": "show",
+      "space_marks": "color"
     }
   },
-  "zoom": 1,
+  "minimum_contrast": 1,
+  "option_as_alt": "on",
   "sounds": {
     "enabled": true
   },
-  "font": "BerkeleyMono Nerd Font",
-  "font_size": 15,
-  "font_weight": 500,
-  "font_ligatures": false,
-  "terminal_rtl": false,
-  "terminal_line_height": 1,
-  "terminal_cell_width": 1,
-  "terminal_scroll_speed": 0.6666666865348816,
-  "ui_font": "Geist",
   "telemetry": false,
-  "minimum_contrast": 1,
-  "option_as_alt": "on",
+  "terminal_cell_width": 1,
+  "terminal_line_height": 1,
+  "terminal_rtl": false,
+  "terminal_scroll_speed": 0.6666666865348816,
   "theme": "ghostty-terminal",
-  "appearance": "dark"
+  "ui_font": "Geist",
+  "zoom": 1
 }
