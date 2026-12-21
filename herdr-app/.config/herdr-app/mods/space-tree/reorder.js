@@ -73,11 +73,13 @@ export default class Reorder {
     run(`${source.kind}.move`, { id: source.id, index: indices.to + 1 });
   }
 
-  positions(all, machineNames) {
+  previewRows(all, machineNames) {
     const pending = this.pendingMove;
     if (pending && siblings(all, pending.item).map(row => row.id).join("\0") !== pending.before) this.pendingMove = null;
     const move = this.drag?.target ? this.drag : this.pendingMove;
-    // Hit-test against the committed slots, so animated rows can't retrigger the move.
-    return move && new Map(describeTree(previewTree(all, move), machineNames).rows.map(row => [row.id, row.top]));
+    if (!move) return null;
+    // Preview both the position and the last branch while hit testing the original rows.
+    const { rows } = describeTree(previewTree(all, move), machineNames);
+    return new Map(rows.map(row => [row.id, row]));
   }
 }

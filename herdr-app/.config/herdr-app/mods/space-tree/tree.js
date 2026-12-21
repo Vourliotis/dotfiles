@@ -29,7 +29,8 @@ export function describeTree(all, machineNames = []) {
       const inset = space === spaces[0] ? 4 : 12;
       const header = add({ kind: "space", id: space.id, group: machine, space }, SPACE_HEIGHT, inset);
       for (const tab of space.tabs) {
-        targets.tab.push(add({ kind: "tab", id: tab.id, group: space.id, tab, space }, TAB_HEIGHT));
+        const last = tab === space.tabs[space.tabs.length - 1];
+        targets.tab.push(add({ kind: "tab", id: tab.id, group: space.id, tab, space, last }, TAB_HEIGHT));
       }
       targets.space.push({ ...header, bottom: top - ROW_GAP });
     }
