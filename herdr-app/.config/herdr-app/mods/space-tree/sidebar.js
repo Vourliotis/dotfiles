@@ -10,7 +10,7 @@ import { ROW_GAP, describeTree } from "./tree.js";
 const LIST_INSET = 8;
 const RAIL_INSET = 2;
 const HEADING_INSET = 8;
-const TAB_SPACING = { indent: 6, end: 8, gap: 8 };
+const TAB_SPACING = { indent: 5, end: 8, gap: 5 };
 
 const icon = (name, size = 14) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const leadingEmoji = /^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)/u;
@@ -48,7 +48,7 @@ function tabIcons(t, panes, lead, narrow, selected) {
   const step = Math.min(14, 42 / (icons.size - 1));
   return div().relative().w(20 + step * (icons.size - 1)).h(20).flex_none()
     .children([...icons.values()].map((pane, i) => h_flex().absolute().left(i * step).top(0)
-      .size(20).items_center().justify_center().rounded(6).bg(selected ? t.selection : t.chrome)
+      .size(20).items_center().justify_center().rounded(6).bg(selected ? t.selected : t.chrome)
       .child(programIcon(t, pane))));
 }
 
@@ -93,7 +93,7 @@ export default class Sidebar {
     return h_flex().id(`space-tree-${row.id}`).h(row.height).pt(10).px(HEADING_INSET).gap(8).items_center()
       .text_color(t.muted).tooltip(details).accessibility_label(details)
       .child(h_flex().w(18).flex_none().justify_center().child(icon(row.machine ? "server" : "monitor", 15)))
-      .child(div().min_w(0).truncate().text_size(12).font_semibold()
+      .child(div().min_w(0).truncate().text_size(11)
         .when(!connected, el => el.flex_1()).child(row.name))
       .when(connected, el => el.child(div().flex_1().min_w(0).h(1).bg(t.border)))
       .when(!connected, el => el.child(div().flex_none().text_size(11).child(label)))
@@ -111,7 +111,7 @@ export default class Sidebar {
       .items_center().flex_none()
       .when(narrow, el => el.justify_center()).cursor_pointer()
       .when(this.reorder.drag?.active, el => el.cursor_grabbing())
-      .when(!this.reorder.drag?.active, el => el.tooltip(space.name).rounded(6).hover(s => s.bg(t.hover)))
+      .when(!this.reorder.drag?.active, el => el.tooltip(space.name).rounded(8).hover(s => s.bg(t.hover)))
       .accessibility_label(space.name)
       .on_mouse_down("left", (e, cx) => this.reorder.press(item, e, cx))
       .on_click(() => { if (!this.reorder.suppressClick) inTerminals("space.select", { id: space.id }); })
@@ -120,7 +120,7 @@ export default class Sidebar {
         openOverlay({ mod: "menu", kind: "popup", width: 216,
           props: { tab: "space", target: { id: space.id } } });
       })
-      .child(div().min_w(0).truncate().text_size(12.5).font_semibold().text_color(t.foreground)
+      .child(div().min_w(0).truncate().text_size(13).font_semibold().text_color(t.foreground)
         .child(narrow ? [...name][0]?.toUpperCase() || "?" : name));
   }
 
@@ -136,11 +136,11 @@ export default class Sidebar {
     const railStatus = status === "done" ? null : status;
     return h_flex().id(`space-tree-tab-${tab.id}`).h(item.height)
       .when(!narrow, el => el.pl(TAB_SPACING.indent).pr(TAB_SPACING.end).gap(TAB_SPACING.gap))
-      .min_w(0).rounded(6).items_center().flex_none().cursor_pointer()
+      .min_w(0).rounded(8).items_center().flex_none().cursor_pointer()
       .when(this.reorder.drag?.active, el => el.cursor_grabbing())
-      .when(!this.reorder.drag?.active, el => el.tooltip(details).hover(s => s.bg(selected ? t.selection : t.hover)))
+      .when(!this.reorder.drag?.active, el => el.tooltip(details).hover(s => s.bg(selected ? t.selected : t.hover)))
       .accessibility_label(details.replace(/\n/g, ", "))
-      .when(selected, el => el.bg(t.selection))
+      .when(selected, el => el.bg(t.selected))
       .on_mouse_down("left", (e, cx) => this.reorder.press(item, e, cx, () => run("tab.rename", { id: tab.id })))
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
@@ -149,7 +149,7 @@ export default class Sidebar {
       .on_click(() => { if (!this.reorder.suppressClick) inTerminals("tab.select", { id: tab.id }); })
       .when(narrow, el => el.justify_center().relative())
       .child(tabIcons(t, ps, lead, narrow, selected))
-      .when(!narrow, el => el.child(div().flex_1().min_w(0).truncate().text_size(13)
+      .when(!narrow, el => el.child(div().flex_1().min_w(0).truncate().text_size(12)
         .text_color(selected ? t.foreground : t.muted).when(selected, d => d.font_medium()).child(name)))
       .when(narrow && !!railStatus, el => el.child(railDot(t[railStatus], 3)))
       .when(narrow && unreadDot, el => el.child(railDot(t.done, railStatus ? 11 : 3)))
