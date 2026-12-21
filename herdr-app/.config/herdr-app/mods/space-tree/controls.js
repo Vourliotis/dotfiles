@@ -1,6 +1,7 @@
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { checking, focused, layout, nextCommand, openOverlay, panes, run, spaces } from "herdr";
+import { checking, closeOverlay, focused, layout, nextCommand, openOverlay, panes, run, spaces } from "herdr";
+import { syncWindowControls } from "./chrome.js";
 import { openResizeMode } from "./resize.js";
 import { inTerminals, workView } from "./tabs.js";
 
@@ -43,8 +44,7 @@ function openPicker(picker) {
   openOverlay({ mod: "space-tree", kind: "dialog", width: 360, props: { picker } });
 }
 
-function syncSheetMargins() {
-  const root = layout();
+function syncSheetMargins(root) {
   const body = workView(root)
     ?.children?.find(node => node.id === "terminals-view")
     ?.children?.find(node => node.id === "work-body");
@@ -89,13 +89,21 @@ export default class Controls {
     });
   }
 
+  close() {
+    if (this.controlsOverlay) closeOverlay(this.controlsOverlay);
+  }
+
   render() {
     const pane = focused()?.pane;
     if (pane && pane !== this.current) {
       this.previous = this.current;
       this.current = pane;
     }
-    if (!checking()) syncSheetMargins();
+    if (!checking()) {
+      const root = layout();
+      syncSheetMargins(root);
+      this.controlsOverlay = syncWindowControls(root, this.controlsOverlay);
+    }
     return div();
   }
 }

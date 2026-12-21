@@ -96,8 +96,8 @@
       "children": [
         {
           "id": "sidebar-top",
-          "type": "block",
-          "content": { "mod": "space-tree", "props": { "part": "titlebar" } },
+          "type": "row",
+          "children": [],
           "window_drag": true,
           "size": { "px": 48 },
           "resizable": false
@@ -130,7 +130,7 @@
           "id": "work-top-inset",
           "type": "row",
           "children": [],
-          "size": { "px": 12 },
+          "size": { "px": 17 },
           "window_drag": true
         },
         {
@@ -327,5 +327,5 @@
   "background": "chrome",
   "terminal_padding": [6, 18],
   "titlebar": "none",
-  "traffic_lights": [26, 21]
+  "traffic_lights": [26, 24]
 }

@@ -11,7 +11,7 @@ import SpacePicker from "./space-picker.js";
 export default class SpaceTree extends View {
   init(_props, cx) {
     const { part, overlay, picker, pane } = props() ?? {};
-    if (part === "titlebar") this.view = { render: windowControls };
+    if (part === "window-controls") this.view = { render: windowControls };
     else if (part === "pane-header") this.view = new PaneHeader();
     else if (part === "controls") this.view = new Controls(cx);
     else if (!overlay) this.view = new Sidebar(cx);

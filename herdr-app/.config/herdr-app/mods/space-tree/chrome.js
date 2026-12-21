@@ -1,81 +1,147 @@
-import { svg } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { checking, layout, run, settings, theme, window } from "herdr";
+import { closeOverlay, focused, layout, openOverlay, panes, run, settings, setShared, shared, theme, window } from "herdr";
 
-const PANE_GUTTER = 4;
-const PANE_HEADER_HEIGHT = 32;
-const SIDEBAR_GUTTER = 6;
-const FRAME_INSET = 8 + 1; // Window margin and pane border.
-const CONTROL_INSET = FRAME_INSET + SIDEBAR_GUTTER;
-const TRAFFIC_LIGHTS_WIDTH = 54; // Three native 14px button frames, 20px between centres.
-const BUTTON_SIZE = 24;
-const BUTTON_GAP = 4;
-const CONTROL_WIDTH = 3 * BUTTON_SIZE + 4 * BUTTON_GAP;
+// Match the pane frame and insets in layouts/herdrdr.json.
+const SHEET = { top: 17, margin: 8, radius: 11, border: 1 };
+const CONTROLS = { left: 13, height: 28, radius: 6, gap: 8 };
+const BUTTON = { size: 24, gap: 4, padding: 5, radius: 5, icon: 14 };
+const TRAFFIC_LIGHTS = { size: 14, spacing: 20 };
+const TITLE_PADDING = 14;
+const OVERLAP = "space-tree.control-overlap";
 
-function controlLayout(app) {
+export const TITLE_ROW_HEIGHT = CONTROLS.height - 2 * SHEET.border;
+
+function hasControls(app) {
+  return app && !app.fullscreen && (app.buttons || app.platform === "macos");
+}
+
+function controlBounds(app, zoom = settings().zoom || 1) {
+  const { left, height } = CONTROLS;
+  if (app?.platform !== "macos") {
+    const width = 3 * BUTTON.size + 2 * (BUTTON.gap + BUTTON.padding);
+    return { left, top: SHEET.top, width, height, right: left + width };
+  }
+
+  // Native traffic lights stay in window pixels when Herdr zooms.
+  const { size, spacing } = TRAFFIC_LIGHTS;
+  const inset = (height - size) / 2;
+  const [x, y] = layout()?.traffic_lights ?? [26, SHEET.top + inset];
+  const width = 2 * (x - left) + size + 2 * spacing;
+  return {
+    left: left / zoom, top: (y - inset) / zoom,
+    width: width / zoom, height: height / zoom, right: (left + width) / zoom,
+  };
+}
+
+// layout() updates on release. Share only the overlap during a drag so wider
+// sidebar resizes don't trigger a redraw of every mod.
+export function measureSidebar({ width }) {
+  if (width <= 0) return;
+  const zoom = settings().zoom || 1;
+  const overlap = Math.max(0, controlBounds(window(), zoom).right + CONTROLS.gap - width / zoom);
+  if (shared(OVERLAP) !== overlap) setShared(OVERLAP, overlap);
+}
+
+export function isSidebarNarrow() {
+  return shared(OVERLAP) > CONTROLS.gap;
+}
+
+function headerLayout({ right }) {
   const root = layout();
   const sidebar = root?.children?.find(node => node.id === "sidebar");
-  const zoom = settings().zoom || 1;
-  let span = CONTROL_WIDTH;
-  if (app?.platform === "macos") {
-    // Native buttons stay in window pixels. Centre their background in layout pixels.
-    const x = root?.traffic_lights?.[0] ?? 26;
-    const centre = (x + TRAFFIC_LIGHTS_WIDTH / 2) / zoom;
-    span = 2 * (centre - CONTROL_INSET);
-  }
-  return { sidebar, span, minimum: CONTROL_INSET + span, zoom };
+  const limit = right + CONTROLS.gap;
+  if (sidebar?.hidden) return { hidden: true, overlap: limit - SHEET.margin };
+
+  const overlap = Math.max(0, (shared(OVERLAP) ?? 0) - (root?.divider?.width ?? 0));
+  return { overlap, join: overlap > 0 ? limit - overlap : null };
 }
 
-export function syncSidebarChrome(widthPx) {
+function leadingPane(all, tab) {
+  return all.find(p => p.tab === tab && p.zoomed) ?? all.find(p => p.tab === tab);
+}
+
+export function titleInset(pane, all) {
   const app = window();
-  const { sidebar, minimum, zoom } = controlLayout(app);
-  const minimumPx = minimum * zoom;
-  const narrow = widthPx == null ? sidebar?.size?.px < minimum : widthPx < minimumPx;
+  if (!hasControls(app) || pane !== leadingPane(all, pane.tab)) return TITLE_PADDING;
+  return TITLE_PADDING + headerLayout(controlBounds(app)).overlap;
+}
+
+export function syncWindowControls(root, id) {
+  const app = window();
+  if (!app) return id;
+  const sidebar = root?.children?.find(node => node.id === "sidebar");
   const titlebar = sidebar?.children?.find(node => node.id === "sidebar-top");
-  if (app && titlebar && !checking()) {
-    // Native traffic lights still need the titlebar in a narrow sidebar.
-    const hide = app.fullscreen || (app.buttons && narrow);
-    if (Boolean(titlebar.hidden) !== hide) run(hide ? "layout.hide" : "layout.show", { id: titlebar.id });
+  if (titlebar && Boolean(titlebar.hidden) !== app.fullscreen) {
+    run(app.fullscreen ? "layout.hide" : "layout.show", { id: titlebar.id });
   }
-  return { narrow, minimumPx, zoom };
+  if (!hasControls(app)) {
+    if (id) closeOverlay(id);
+    return;
+  }
+  // One window-level surface spans the divider, even when the sidebar disappears.
+  return id ?? openOverlay({
+    mod: "space-tree", props: { part: "window-controls" },
+    kind: "window", key: "space-tree-controls", frame: "none",
+    at: { x: 0, y: 0 },
+  });
 }
 
-// Align with the pane header: 12px inset, 1px frame, 16px to its centre.
+// Clip one quadrant so the inside corner keeps the full radius. Paint the
+// translucent border over the terminal background, just like the straight edges.
+function insideCorner(t, background, left, bottom) {
+  const outer = CONTROLS.radius + SHEET.border;
+  return div().absolute().left(left).top(bottom - SHEET.border).size(outer).bg(background).overflow_hidden()
+    .child(div().absolute().right(0).top(0).size(2 * outer).rounded_tr(outer).bg(t.border)
+      .pt(SHEET.border).pr(SHEET.border)
+      .child(div().size_full().rounded_tr(CONTROLS.radius).bg(t.chrome)));
+}
+
+// Keep the left end of the frame identical as the sheet meets the controls.
+function controlFrame(t, bounds, join) {
+  const { left, top, width, height } = bounds;
+  const background = leadingPane(panes(), focused()?.tab)?.program_background ?? t.background;
+  const frame = div().absolute().left(left).top(top).h(height).rounded_l(CONTROLS.radius)
+    .bg(background).border_color(t.border).border_l_1().border_t_1().border_b_1();
+  if (!join) return frame.w(width).rounded_r(CONTROLS.radius).border_r_1();
+
+  const turn = join - CONTROLS.radius;
+  const bottom = top + height;
+  return div().absolute().inset_0()
+    // Stop the divider's hover highlight below the header.
+    .child(div().absolute().left(0).top(0).w(join).h(bottom + CONTROLS.radius).bg(t.chrome))
+    .child(frame.w(turn - left))
+    .child(div().absolute().left(turn).top(top).w(CONTROLS.radius + SHEET.radius + SHEET.border)
+      .h(height).bg(background).border_t_1().border_color(t.border))
+    .child(insideCorner(t, background, turn, bottom));
+}
+
 export function windowControls() {
-  const bar = h_flex().size_full().pl(CONTROL_INSET).pt(10).items_center();
-  const group = controlGroup(false);
-  return group ? bar.child(group) : bar;
+  const t = theme();
+  const app = window();
+  const bounds = controlBounds(app);
+  const { left, top, width, height, right } = bounds;
+  const { hidden, join } = headerLayout(bounds);
+  const span = join ? Math.max(right, join + SHEET.radius + SHEET.border) : right;
+  const group = h_flex().id("window-buttons").absolute().left(left).top(top).w(width).h(height)
+    .items_center().justify_center();
+  return div().id("window-controls").relative().w(span).h(top + height + (join ? CONTROLS.radius : 0))
+    .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+    .when(!hidden, el => el.child(controlFrame(t, bounds, join)))
+    .child(app?.buttons ? windowButtons(group, t, app) : group);
 }
 
-export function controlGroup(inPane) {
-  const app = window();
-  if (!app || app.fullscreen) return null;
-  const { sidebar, span, minimum } = controlLayout(app);
-  const width = sidebar?.hidden ? 0 : (sidebar?.size?.px ?? 0);
-  const native = app.platform === "macos";
-  // Keep the controls centred at the same position in both layouts.
-  let room = inPane ? span + 2 * (SIDEBAR_GUTTER - PANE_GUTTER) : span;
-  if (native) {
-    room = inPane ? room - width : Math.min(room, width - CONTROL_INSET);
-    if (room <= 0) return null;
-  } else if (!app.buttons || (width < minimum) !== inPane) return null;
-
-  const t = theme();
-  const height = inPane ? PANE_HEADER_HEIGHT - 2 * PANE_GUTTER : 28;
-  const group = h_flex().w(room).h(height).flex_none().items_center().justify_center()
-    .rounded(7).bg(inPane ? t.chrome : t.hover)
-    .when(inPane, el => el.ml(PANE_GUTTER).overflow_hidden().border_1().border_color(t.foreground.slice(0, 7) + "40"));
-
-  if (native) return group;
+function windowButtons(group, t, app) {
   const buttons = [
     ["min", "Minimize", "window.minimize"],
     [app.maximized ? "restore" : "max", app.maximized ? "Restore" : "Maximize", "window.maximize"],
     ["close", "Close", "window.close"],
   ];
-  return group.gap(BUTTON_GAP).children(buttons.map(([icon, label, command]) =>
-    h_flex().id(command).size(BUTTON_SIZE).cursor_pointer().flex_none().items_center().justify_center().rounded(5)
+  return group.gap(BUTTON.gap).children(buttons.map(([icon, label, command]) =>
+    h_flex().id(command).size(BUTTON.size).rounded(BUTTON.radius)
+      .cursor_pointer().flex_none().items_center().justify_center()
       .text_color(t.muted).hover(style => style.bg(t.hover).text_color(t.foreground))
       .accessibility_label(label).tooltip(label).on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => { cx.stop_propagation(); run(command); })
-      .child(svg(`mods/tabs/win-${icon}.svg`).size(14))));
+      .child(svg(`mods/tabs/win-${icon}.svg`).size(BUTTON.icon))));
 }

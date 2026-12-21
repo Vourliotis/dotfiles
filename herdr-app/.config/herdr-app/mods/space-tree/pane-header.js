@@ -1,6 +1,6 @@
 // Adapted from Herdr 0.1.21 sheet-pane (Apache-2.0, see LICENSE.herdr).
-// Keep the window controls and title on one line when the sidebar is hidden.
-import { controlGroup } from "./chrome.js";
+// Only the leading pane title needs to clear the window controls.
+import { TITLE_ROW_HEIGHT, titleInset } from "./chrome.js";
 import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, props, run, theme, home } from "herdr";
@@ -66,19 +66,16 @@ export default class PaneHeader {
     const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || title || p.program?.name || "terminal";
     const pic = icon(p.program, 14, p.focused ? t.foreground : t.dim);
     const st = p.status;
-    const first = all.find(o => o.tab === p.tab && o.zoomed) ?? all.find(o => o.tab === p.tab);
-    const controls = p === first ? controlGroup(true) : null;
     return h_flex()
       .id(`pane-head-${pane}`)
-      .size_full()
-      .pl(controls ? 0 : 14).pr(14).min_w(0).overflow_hidden()
+      .w_full().h(TITLE_ROW_HEIGHT)
+      .pl(titleInset(p, all)).pr(14).min_w(0).overflow_hidden()
       .gap(8)
       .items_center()
       .when(!background, el => el.bg(t.background))
       .text_size(12.5)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
-      .when(!!controls, el => el.child(controls.mr(4)))
       .when(Boolean(pic), (el) => el.child(div().flex_none().opacity(p.focused || background ? 1 : 0.6).child(pic)))
       .child(div().min_w(0).truncate().max_w(260).font_medium().text_color(p.focused ? t.foreground : t.muted).child(name))
       .when(p.zoomed, el => el.child(h_flex().id(`ph-zoomed-${pane}`).flex_none().h(20).px(7).gap(5).items_center().rounded(6)
