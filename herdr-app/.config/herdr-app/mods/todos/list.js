@@ -14,30 +14,34 @@ function groups(items) {
   return [...sections].filter(([, rows]) => rows.length > 0);
 }
 
-function toolbarButton(t, id, icon, label, action, active = false) {
-  return h_flex().id(id).size(24).flex_none().items_center().justify_center().rounded(6)
-    .text_color(active ? t.accent : t.muted).cursor_pointer()
-    .hover(s => s.bg(t.hover).text_color(active ? t.accent : t.foreground))
-    .tooltip(label).accessibility_label(label).on_click(action)
-    .child(svg(`mods/workspace-chrome/${icon}.svg`).size(13));
+function groupRow(entry, t) {
+  return h_flex().id(entry.key).h(24).px(8).gap(8).items_center().min_w(0).flex_none().rounded(8)
+    .hover(s => s.bg(t.hover)).tooltip("Double-click to rename")
+    .on_click(e => { if (e.click_count >= 2) edit(entry); })
+    .child(div().flex_1().min_w(0).truncate().text_size(13).font_semibold().text_color(t.foreground).child(entry.label))
+    .child(div().flex_none().text_size(11).text_color(t.muted).child(String(entry.count)));
 }
 
 function row(item, t, restoring, action) {
-  return h_flex().id(item.key).min_h(28).pl(item.section ? 20 : 8).pr(6).py(5).gap(8)
-    .min_w(0).flex_none().items_start().rounded(7)
-    .hover(s => s.bg(t.hover))
-    .on_click((event) => { if (event.click_count >= 2) edit(item); })
+  return h_flex().id(item.key).min_h(30).px(8).py(6).gap(9)
+    .min_w(0).flex_none().items_start().rounded(8).hover(s => s.bg(t.hover))
+    .on_click(e => { if (e.click_count >= 2) edit(item); })
     .on_mouse_down("right", (_event, cx) => {
       cx.stop_propagation();
       openTodoMenu(item);
     })
-    .child(h_flex().id(`todo-check-${item.id}`).size(14).mt(2).flex_none().rounded(4).border_1()
-      .items_center().justify_center().border_color(restoring ? t.accent : t.muted).cursor_pointer()
+    .child(h_flex().id(`todo-check-${item.id}`).size(14).mt(2).flex_none().rounded(4)
+      .items_center().justify_center().cursor_pointer()
+      .when(!restoring, el => el.border_1().border_color(t.dim)
+        .hover(s => s.border_color(t.muted).bg(t.selected)))
       .accessibility_label(`${restoring ? "Restore" : "Complete"} ${item.label}`)
       .tooltip(restoring ? "Restore todo" : "Mark done")
-      .hover(s => s.border_color(t.accent).bg(t.selected)).on_click(action)
-      .when(restoring, el => el.text_size(10).text_color(t.accent).child("✓")))
-    .child(div().flex_1().min_w(0).whitespace_normal().text_size(12.5).text_color(t.foreground).child(item.label));
+      .on_click(action)
+      .when(restoring, el => el.bg(t.ansi2)
+        .child(h_flex().size_full().rounded(4).items_center().justify_center().bg(t.ansi6.slice(0, 7) + "99")
+          .child(svg("mods/workspace-chrome/check.svg").size(12).text_color(t.chrome)))))
+    .child(div().flex_1().min_w(0).whitespace_normal().text_size(12).line_height("18px")
+      .text_color(restoring ? t.muted : t.foreground).child(item.label));
 }
 
 export default class TodoList {
@@ -54,7 +58,7 @@ export default class TodoList {
 
   entries() {
     return groups(this.showCompleted ? completed() : pending()).flatMap(([section, items]) => [
-      ...(section ? [{ key: `group:${section}`, kind: "group", label: section }] : []),
+      ...(section ? [{ key: `group:${section}`, kind: "group", label: section, section, count: items.length }] : []),
       ...items.map(item => ({ key: `todo:${item.id}`, kind: "todo", id: item.id, label: item.text, section })),
     ]);
   }
@@ -147,32 +151,34 @@ export default class TodoList {
     const switchLabel = archive ? "Show open todos (C)" : "Show completed todos (C)";
     const cursor = this.index(rows);
     const highlight = window()?.active !== false;
-    const heading = h_flex().h(30).pl(8).pr(6).gap(2).flex_none().items_center()
-      .child(div().flex_1().text_size(11.5).font_medium().text_color(t.dim).child(archive ? "Completed" : "Open"))
-      .child(toolbarButton(t, "todo-completed", "circle-check", switchLabel, (_e, cx) => this.toggleCompleted(cx), archive))
-      .child(toolbarButton(t, "todo-add", "plus", "Add todo", (_e, cx) => this.add(cx)));
+    const heading = h_flex().id("todo-view").h(30).px(8).gap(8).flex_none().items_center()
+      .cursor_pointer().tooltip(switchLabel).accessibility_label(switchLabel)
+      .text_size(11).text_color(t.muted).hover(s => s.text_color(t.foreground))
+      .on_click((_e, cx) => this.toggleCompleted(cx))
+      .child(archive ? "Completed" : "Open")
+      .child(div().flex_1().h(1).bg(t.border));
     return v_flex().id("todos-panel").on_key_down((e, cx) => this.keys(e, cx))
       .when(cursor < 0, el => el.track_focus(this.handle))
       .size_full().min_h(0).px(8).pt(4).pb(8).gap(2).bg(t.chrome)
       .child(heading)
       .child(v_flex().id("todos-list").flex_1().min_h(0).gap(2).overflow_y_scrollbar().mode("hover")
         .track_scroll(this.scroll)
-        .when(!rows.length, el => el.child(div().px(8).py(5).text_size(11.5).text_color(t.dim)
-          .child(archive ? "No completed todos" : "No todos")))
+        .when(!rows.length, el => el.child(div().px(8).py(6).text_size(12).text_color(t.muted)
+          .child(archive ? "No completed todos" : "No open todos")))
         .children(rows.map((entry, index) => {
           const item = entry.kind === "group"
-            ? h_flex().id(entry.key).h(29).px(8).items_center().min_w(0).flex_none().rounded(7).text_size(13)
-              .font_semibold().text_color(t.foreground).hover(s => s.bg(t.hover)).tooltip("Double-click to rename")
-              .on_click(e => { if (e.click_count >= 2) edit(entry); }).child(div().min_w(0).truncate().child(entry.label))
-            : row(entry, t, archive, (_e, cx) => { cx.stop_propagation(); this.toggleDone(entry.id, cx); });
-          item.when(index === cursor, el => el.track_focus(this.handle)
-            .when(highlight, focusedRow => focusedRow.focus(s => s.bg(t.selected))));
-          return item;
+            ? groupRow(entry, t).mt(index ? 12 : 2)
+            : row(entry, t, archive, (_e, cx) => {
+              cx.stop_propagation();
+              this.toggleDone(entry.id, cx);
+            });
+          return item.when(index === cursor, el => el.track_focus(this.handle)
+            .when(highlight, focusedRow => focusedRow.focus(s => s.bg(t.selected).font_medium())));
         })))
       .when(!archive && this.lastDone != null && completed().some(item => item.id === this.lastDone), el => el.child(
-        h_flex().h(30).px(7).flex_none().items_center().justify_between()
-          .child(div().text_size(11.5).text_color(t.dim).child("Completed"))
-          .child(div().id("todo-undo").px(6).py(3).rounded(4).text_size(12).text_color(t.accent)
-            .cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => this.undo()).child("Undo"))));
+        h_flex().h(30).px(8).flex_none().items_center().justify_between()
+          .child(div().text_size(12).text_color(t.muted).child("Completed"))
+          .child(div().id("todo-undo").py(3).text_size(12).text_color(t.accent).tooltip("Undo (U)")
+            .cursor_pointer().hover(s => s.text_color(t.foreground)).on_click(() => this.undo()).child("Undo"))));
   }
 }
