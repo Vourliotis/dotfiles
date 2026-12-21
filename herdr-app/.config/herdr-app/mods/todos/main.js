@@ -3,7 +3,7 @@ import { checking, nextCommand, notify, props } from "herdr";
 import TodoDialog from "./dialog.js";
 import TodoList from "./list.js";
 import TodoMenu from "./menu.js";
-import { clearCompleted, importScratchpad } from "./store.js";
+import { clearCompleted, importScratchpad, syncCount } from "./store.js";
 
 export default class Todos extends View {
   init(_props, cx) {
@@ -19,6 +19,7 @@ export default class Todos extends View {
         }
       });
     } else if (!checking()) {
+      syncCount();
       cx.spawn(async () => {
         try { await importScratchpad(); }
         catch (error) { notify({ title: "Couldn’t import Scratchpad", body: error.message, level: "error" }); }

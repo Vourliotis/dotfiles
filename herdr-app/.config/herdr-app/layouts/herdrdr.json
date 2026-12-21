@@ -303,7 +303,11 @@
               "type": "block",
               "content": {
                 "mod": "todos",
-                "props": { "sidebarTitle": "Todos" }
+                "props": {
+                  "sidebarTitle": "Todos",
+                  "sidebarIcon": "mods/workspace-chrome/circle-check.svg",
+                  "sidebarCountLabel": "Open todos"
+                }
               }
             }
           ],

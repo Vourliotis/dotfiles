@@ -1,8 +1,20 @@
 import { appHome, readTextFile, setShared, shared } from "herdr";
 
 const KEY = "todos.v1";
+const COUNT_KEY = "sidebar.todos.count";
 const read = () => shared(KEY) ?? { items: [], imported: false };
-const write = state => setShared(KEY, state);
+const isOpen = item => item.doneAt === null;
+
+export function syncCount(items = read().items) {
+  const count = items.filter(isOpen).length;
+  if (shared(COUNT_KEY) !== count) setShared(COUNT_KEY, count);
+}
+
+function write(state) {
+  setShared(KEY, state);
+  syncCount(state.items);
+}
+
 const nextId = state => state.nextId ?? state.items.reduce((next, item) => Math.max(next, item.id + 1), 1);
 
 function append(state, items) {
@@ -11,7 +23,7 @@ function append(state, items) {
   write({ ...state, items: [...state.items, ...added], nextId: id });
 }
 
-export const pending = () => read().items.filter(item => item.doneAt === null);
+export const pending = () => read().items.filter(isOpen);
 export const completed = () => read().items.filter(item => item.doneAt !== null).sort((a, b) => b.doneAt - a.doneAt);
 
 export function add(value) {
