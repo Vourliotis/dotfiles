@@ -5,25 +5,40 @@ import { isSidebarNarrow } from "./chrome.js";
 import { machineStates, readConnections } from "./connections.js";
 import Reorder from "./reorder.js";
 import { inTerminals, panesByTab, tabInfo } from "./tabs.js";
-import { ROW_GAP, describeTree } from "./tree.js";
+import { ROW_GAP, describeTree, machineLabel } from "./tree.js";
 
 const LIST_INSET = 8;
 const RAIL_INSET = 2;
-const HEADING_INSET = 8;
+const RAIL_LABEL_LENGTH = 4;
+const RAIL_BADGE_SIZE = 10;
+const ICON_SLOT = 20;
 const BRANCH = { inset: 10, width: 10, gap: 2, radius: 6 };
 const TAB_INDENT = BRANCH.inset + BRANCH.width + BRANCH.gap;
-const TAB_SPACING = { indent: 5, end: 8, gap: 5 };
+const glide = { duration: 125, easing: "ease-out" };
 
 const icon = (name, size = 14) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const leadingEmoji = /^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)/u;
 const statusLabels = { blocked: "Needs input", done: "Unread completion", working: "Working" };
-const statusDot = color => div().size(8).mx(2).rounded_full().flex_none().bg(color);
-const railDot = (color, inset) => div().absolute().right(inset).top(3).size(6).rounded_full().bg(color);
-const glide = { duration: 125, easing: "ease-out" };
 
-function tabStatus(tab, ps) {
+function spaceLabel(name, narrow) {
+  const emoji = leadingEmoji.exec(name)?.[0];
+  const label = emoji ? name.slice(emoji.length).trim() : name;
+  if (!label) return name;
+  return narrow ? [...label].slice(0, RAIL_LABEL_LENGTH).join("") : label;
+}
+
+function tabStatus(tab, panes) {
   return ["blocked", "done", "working"].find(status =>
-    tab.status === status || ps.some(p => p.status === status));
+    tab.status === status || panes.some(p => p.status === status));
+}
+
+function statusIcons(t, status, unread, narrow) {
+  const dot = color => div().size(narrow ? 6 : 8).mx(2).rounded_full().flex_none().bg(color);
+  const icons = [];
+  if (unread || status === "done") icons.push(dot(t.done));
+  if (status === "blocked") icons.push(dot(t.blocked));
+  if (status === "working") icons.push(icon("spinner", narrow ? RAIL_BADGE_SIZE : 12).text_color(t.working).spin(900));
+  return narrow ? icons.reverse() : icons;
 }
 
 function programIcon(t, pane) {
@@ -36,21 +51,20 @@ function programIcon(t, pane) {
     : image(program.icon).size(size).flex_none();
 }
 
-function tabIcons(t, panes, lead, narrow, selected) {
+function tabIcons(t, panes, lead, selected) {
   const icons = new Map();
   for (const pane of [lead, ...panes]) {
     const program = pane?.program;
     const key = program?.shell ? "terminal" : program?.icon ?? (pane?.mod ? "layers" : "terminal");
     if (!icons.has(key)) icons.set(key, pane);
-    if (narrow) break;
   }
-  if (icons.size === 1) return h_flex().w(20).flex_none().justify_center().child(programIcon(t, lead));
+  if (icons.size === 1) return h_flex().w(ICON_SLOT).flex_none().justify_center().child(programIcon(t, lead));
 
-  // Keep the label readable even in tabs with many different programs.
-  const step = Math.min(14, 42 / (icons.size - 1));
-  return div().relative().w(20 + step * (icons.size - 1)).h(20).flex_none()
+  // Keep the label anchored while the sidebar resizes.
+  const step = Math.min(14, 24 / (icons.size - 1));
+  return div().relative().w(ICON_SLOT + step * (icons.size - 1)).h(ICON_SLOT).flex_none()
     .children([...icons.values()].map((pane, i) => h_flex().absolute().left(i * step).top(0)
-      .size(20).items_center().justify_center().rounded(6).bg(selected ? t.selected : t.chrome)
+      .size(ICON_SLOT).items_center().justify_center().rounded(6).bg(selected ? t.selected : t.chrome)
       .child(programIcon(t, pane))));
 }
 
@@ -97,30 +111,33 @@ export default class Sidebar {
     this.scroll.release();
   }
 
-  machineRow(t, row, state) {
+  machineRow(t, row, state, narrow) {
     const connected = state === "connected";
     const label = connectionLabels[state] ?? "Unknown";
     const details = `${row.name} · ${label}`;
-    return h_flex().id(`space-tree-${row.id}`).h(row.height).pt(10).px(HEADING_INSET).gap(8).items_center()
-      .text_color(t.muted).tooltip(details).accessibility_label(details)
-      .child(h_flex().w(18).flex_none().justify_center().child(icon(row.machine ? "server" : "monitor", 15)))
-      .child(div().min_w(0).truncate().text_size(11)
-        .when(!connected, el => el.flex_1()).child(row.name))
-      .when(connected, el => el.child(div().flex_1().min_w(0).h(1).bg(t.border)))
-      .when(!connected, el => el.child(div().flex_none().text_size(11).child(label)))
-      .child(connected
-        ? svg("mods/space-tree/connected.svg").size(14).flex_none().text_color(t.ansi14)
-        : div().size(8).mx(3).flex_none().rounded_full().border_1().border_color(t.muted));
+    const machine = icon(row.machine ? "server" : "monitor", 15);
+    const indicator = connected
+      ? svg("mods/space-tree/connected.svg").size(narrow ? 12 : 14).flex_none().text_color(t.ansi14)
+      : div().size(8).mx(narrow ? 2 : 3).flex_none().rounded_full().border_1().border_color(t.muted);
+    const heading = h_flex().id(`space-tree-${row.id}`).h(row.height).pt(10).items_center().gap(4)
+      .text_color(t.muted).tooltip(details).accessibility_label(details);
+    if (narrow) return heading.justify_center().child(machine).child(indicator);
+
+    return heading.px(LIST_INSET)
+      .child(h_flex().w(18).flex_none().justify_center().child(machine))
+      .child(div().min_w(0).truncate().text_size(11).child(row.name))
+      .child(connected ? div().flex_1().min_w(0).h(1).bg(t.border)
+        : div().flex_1().min_w(0).truncate().text_right().text_size(11).child(label))
+      .child(indicator);
   }
 
   spaceRow(t, space, item, narrow) {
-    const emoji = leadingEmoji.exec(space.name)?.[0];
-    const name = (emoji && space.name.slice(emoji.length).trim()) || space.name;
-    return h_flex().id(`space-tree-space-${space.id}`).h(item.height).px(HEADING_INSET).min_w(0)
+    return h_flex().id(`space-tree-space-${space.id}`).h(item.height).px(narrow ? RAIL_INSET : LIST_INSET).min_w(0)
       .items_center().flex_none()
       .when(narrow, el => el.justify_center()).cursor_pointer()
       .when(this.reorder.drag?.active, el => el.cursor_grabbing())
-      .when(!this.reorder.drag?.active, el => el.tooltip(space.name).rounded(8).hover(s => s.bg(t.hover)))
+      .when(!this.reorder.drag?.active, el => el.tooltip(space.name))
+      .when(!narrow && !this.reorder.drag?.active, el => el.rounded(8).hover(s => s.bg(t.hover)))
       .accessibility_label(space.name)
       .on_mouse_down("left", (e, cx) => this.reorder.press(item, e, cx))
       .on_click(() => { if (!this.reorder.suppressClick) inTerminals("space.select", { id: space.id }); })
@@ -129,43 +146,50 @@ export default class Sidebar {
         openOverlay({ mod: "menu", kind: "popup", width: 216,
           props: { tab: "space", target: { id: space.id } } });
       })
-      .child(div().min_w(0).truncate().text_size(13).font_semibold().text_color(t.foreground)
-        .child(narrow ? [...name][0]?.toUpperCase() || "?" : name));
+      .child(div().min_w(0).truncate().text_size(narrow ? 11 : 13).font_semibold().text_color(t.foreground)
+        .child(spaceLabel(space.name, narrow)));
   }
 
-  tabRow(t, space, tab, item, ps, narrow, unread) {
+  tabRow(t, space, tab, item, panes, narrow, unread) {
     const selected = space.active && tab.active;
-    const { lead, name } = tabInfo(tab, ps);
-    const status = tabStatus(tab, ps);
-    const labels = [name, ps.map(p => p.program?.name ?? p.mod ?? "Terminal").join(" · ")];
+    const { lead, name } = tabInfo(tab, panes);
+    const status = tabStatus(tab, panes);
+    const labels = [name, panes.map(p => p.program?.name ?? p.mod ?? "Terminal").join(" · ")];
+    if (narrow) labels.unshift(`${machineLabel(space.machine)} / ${space.name}`);
     if (unread) labels.push("Marked unread");
     if (status && !(unread && status === "done")) labels.push(statusLabels[status]);
     const details = labels.filter(Boolean).join("\n");
-    const unreadDot = unread || status === "done";
-    const railStatus = status === "done" ? null : status;
-    return h_flex().id(`space-tree-tab-${tab.id}`).h(item.height)
-      .when(!narrow, el => el.pl(TAB_SPACING.indent).pr(TAB_SPACING.end).gap(TAB_SPACING.gap))
-      .min_w(0).rounded(8).items_center().flex_none().cursor_pointer()
+    const badges = statusIcons(t, status, unread, narrow);
+    const row = h_flex().id(`space-tree-tab-${tab.id}`).h(item.height)
+      .min_w(0).items_center().flex_none().cursor_pointer()
       .when(this.reorder.drag?.active, el => el.cursor_grabbing())
-      .when(!this.reorder.drag?.active, el => el.tooltip(details).hover(s => s.bg(selected ? t.selected : t.hover)))
+      .when(!this.reorder.drag?.active, el => el.tooltip(details))
       .accessibility_label(details.replace(/\n/g, ", "))
-      .when(selected, el => el.bg(t.selected))
       .on_mouse_down("left", (e, cx) => this.reorder.press(item, e, cx, () => run("tab.rename", { id: tab.id })))
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
         openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: tab.id, space: space.id } } });
       })
-      .on_click(() => { if (!this.reorder.suppressClick) inTerminals("tab.select", { id: tab.id }); })
-      .when(narrow, el => el.justify_center())
-      .when(!narrow, el => el.child(tabBranch(t, item)))
-      .child(tabIcons(t, ps, lead, narrow, selected))
-      .when(!narrow, el => el.child(div().flex_1().min_w(0).truncate().text_size(12)
-        .text_color(selected ? t.foreground : t.muted).when(selected, d => d.font_medium()).child(name)))
-      .when(narrow && !!railStatus, el => el.child(railDot(t[railStatus], 3)))
-      .when(narrow && unreadDot, el => el.child(railDot(t.done, railStatus ? 11 : 3)))
-      .when(!narrow && unreadDot, el => el.child(statusDot(t.done)))
-      .when(!narrow && status === "blocked", el => el.child(statusDot(t.blocked)))
-      .when(!narrow && status === "working", el => el.child(icon("spinner", 12).text_color(t.working).spin(900)));
+      .on_click(() => { if (!this.reorder.suppressClick) inTerminals("tab.select", { id: tab.id }); });
+
+    const highlight = el => el.rounded(8).when(selected, s => s.bg(t.selected))
+      .when(!selected && !this.reorder.drag?.active, s => s.hover(h => h.bg(t.hover)));
+    // Keep the caption mounted so it fades in without moving the icon.
+    const caption = div().id(`tab-caption-${tab.id}`).opacity(narrow ? 0 : 1).transition("opacity", glide);
+    if (narrow) {
+      const tile = h_flex().id(`rail-${tab.id}`).size(item.height).relative().items_center().justify_center()
+        .child(programIcon(t, lead))
+        .when(badges.length > 0, el => el.child(v_flex().absolute().right(-RAIL_BADGE_SIZE / 2).top(1)
+          .items_center().gap(2).children(badges)));
+      return row.justify_center().child(highlight(tile)).child(caption);
+    }
+
+    return highlight(row).px(4).gap(4)
+      .child(tabBranch(t, item))
+      .child(tabIcons(t, panes, lead, selected))
+      .child(caption.flex_1().min_w(0).truncate().text_size(12)
+        .text_color(selected ? t.foreground : t.muted).when(selected, d => d.font_medium()).child(name))
+      .children(badges);
   }
 
   render() {
@@ -174,7 +198,7 @@ export default class Sidebar {
     const all = spaces();
     const unread = new Set(shared("tab-unread.tabs") ?? []);
     const states = machineStates(all, this.connections);
-    const machineNames = !narrow && states.size > 1 ? [...states.keys()] : [];
+    const machineNames = states.size > 1 ? [...states.keys()] : [];
     const programs = panesByTab();
     const { rows, targets } = describeTree(all, machineNames);
     const preview = this.reorder.previewRows(all, machineNames);
@@ -192,7 +216,7 @@ export default class Sidebar {
       const { space, tab, kind, id } = row;
       const element = kind === "space" ? this.spaceRow(t, space, row, narrow)
         : kind === "tab" ? this.tabRow(t, space, tab, row, programs.get(id) ?? [], narrow, unread.has(id))
-          : this.machineRow(t, row, states.get(row.machine));
+          : this.machineRow(t, row, states.get(row.machine), narrow);
       const left = kind === "tab" && !narrow ? inset + TAB_INDENT : inset;
       return element.absolute().left(left).right(inset).top(row.top).transition("top", glide);
     };

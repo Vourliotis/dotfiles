@@ -118,7 +118,7 @@
         }
       ],
       "size": { "px": 268 },
-      "min": 44,
+      "min": 52,
       "max": 480,
       "resizable": false
     },
