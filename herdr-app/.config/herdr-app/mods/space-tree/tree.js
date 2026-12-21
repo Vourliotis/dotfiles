@@ -2,6 +2,7 @@ const SPACE_HEIGHT = 24;
 const TAB_HEIGHT = 30;
 const MACHINE_HEIGHT = 36;
 export const ROW_GAP = 2;
+export const machineLabel = machine => machine || "Local";
 
 export function describeTree(all, machineNames = []) {
   const rows = [], targets = { space: [], tab: [] };
@@ -22,7 +23,7 @@ export function describeTree(all, machineNames = []) {
     if (machineNames.length) {
       add({
         kind: "machine", id: `machine:${machine ?? ""}`, machine,
-        name: machine ?? "This computer",
+        name: machineLabel(machine),
       }, MACHINE_HEIGHT);
     }
     for (const space of spaces) {

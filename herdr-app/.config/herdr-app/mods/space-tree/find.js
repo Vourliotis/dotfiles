@@ -10,6 +10,7 @@ import { agents, checking, closeOverlay, machines, run, settings, setShared, sha
 import { readConnections } from "./connections.js";
 import { promptNewSpace } from "./controls.js";
 import { inTerminals, panesByTab, tabInfo } from "./tabs.js";
+import { machineLabel } from "./tree.js";
 
 const RESULTS_HEIGHT = 320;
 
@@ -72,7 +73,7 @@ function machineRows(connected, filter) {
 
   const query = filter.trim().toLowerCase();
   return [...names].map(machine => {
-    const label = machine || "This computer";
+    const label = machineLabel(machine);
     return { kind: "machine", machine, label, score: matchScore(label, query) };
   }).filter(r => r.score !== null).sort((a, b) => a.score - b.score);
 }
