@@ -26,17 +26,23 @@ function append(state, items) {
 export const pending = () => read().items.filter(isOpen);
 export const completed = () => read().items.filter(item => item.doneAt !== null).sort((a, b) => b.doneAt - a.doneAt);
 
-export function add(value) {
-  const input = value.trim();
-  if (!input) return false;
+export function categories() {
+  return [...new Set(read().items.map(item => item.section).filter(Boolean))];
+}
 
-  const match = /^#([^:\n]+):\s*(.+)$/.exec(input);
-  const category = match?.[1].trim();
+export function add(value, selected) {
+  const input = value.trim();
+  // A picked or renamed category can itself contain a colon.
+  const prefix = selected && "#" + selected + ":";
+  const picked = prefix && input.startsWith(prefix);
+  const match = /^#([^:\n]+):(.*)$/.exec(input);
+  const category = picked ? selected : match?.[1].trim();
+  const text = picked ? input.slice(prefix.length).trim() : category ? match[2].trim() : input;
+  if (!text) return false;
   const state = read();
   const section = category
     ? state.items.find(item => item.section?.toLowerCase() === category.toLowerCase())?.section ?? category
     : null;
-  const text = section ? match[2] : input;
   append(state, [{ text, section, createdAt: Date.now(), doneAt: null }]);
   return true;
 }

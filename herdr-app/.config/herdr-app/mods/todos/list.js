@@ -1,6 +1,6 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { focused, run, theme, window } from "herdr";
+import { focused, openOverlay, run, theme, window } from "herdr";
 import { edit } from "./dialog.js";
 import { openTodoMenu } from "./menu.js";
 import { complete, completed, deleteTodo, pending } from "./store.js";
@@ -72,11 +72,6 @@ export default class TodoList {
     cx.notify();
   }
 
-  add(cx) {
-    if (this.showCompleted) this.toggleCompleted(cx);
-    run("mod.open", { name: "todos" });
-  }
-
   index(rows) {
     const at = rows.findIndex(entry => entry.key === this.cursor);
     return at < 0 ? rows.findIndex(entry => entry.kind === "todo") : at;
@@ -110,8 +105,12 @@ export default class TodoList {
     else if (key === "h" || key === "escape") {
       const pane = focused()?.pane;
       if (pane) run("pane.focus", { pane });
-    } else if (key === "a") this.add(cx);
-    else if (key === "c") this.toggleCompleted(cx);
+    } else if (key === "a" || key === "A") {
+      const section = (modifiers.shift || key === "A") ? entry?.section : null;
+      if (this.showCompleted) this.toggleCompleted(cx);
+      if (section) openOverlay({ mod: "todos", kind: "dialog", width: 420, props: { section } });
+      else run("mod.open", { name: "todos" });
+    } else if (key === "c") this.toggleCompleted(cx);
     else if (key === "u" && this.recent) this.undo(cx);
     else if (key === "r" && entry) edit(entry);
     else if (key === "d" && entry?.kind === "todo" && !modifiers.shift && !event.is_held) {
