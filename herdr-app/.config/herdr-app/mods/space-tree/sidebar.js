@@ -86,7 +86,7 @@ export default class Sidebar {
     cx.spawn(async cx => {
       const current = await readConnections();
       this.refreshing = false;
-      // Preserve the rows on a failed check, but never leave a stale green dot.
+      // Preserve the rows on a failed check, but never leave a stale connection indicator.
       this.connections = current ?? new Map([...this.connections.keys()].map(name => [name, "unknown"]));
       cx.notify();
     });
@@ -108,11 +108,9 @@ export default class Sidebar {
         .when(!connected, el => el.flex_1()).child(row.name))
       .when(connected, el => el.child(div().flex_1().min_w(0).h(1).bg(t.border)))
       .when(!connected, el => el.child(div().flex_none().text_size(11).child(label)))
-      .child(div().size(8).mx(2).flex_none().rounded_full()
-        // Cool the theme green so it stays distinct from the amber activity spinner.
-        .when(connected, el => el.bg(t.ansi2)
-          .child(div().size_full().rounded_full().bg(t.ansi6.slice(0, 7) + "99")))
-        .when(!connected, el => el.border_1().border_color(t.muted)));
+      .child(connected
+        ? svg("mods/space-tree/connected.svg").size(14).flex_none().text_color(t.ansi14)
+        : div().size(8).mx(3).flex_none().rounded_full().border_1().border_color(t.muted));
   }
 
   spaceRow(t, space, item, narrow) {
